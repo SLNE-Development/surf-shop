@@ -15,5 +15,4 @@ surfMicroservice {
 
 dependencies {
     api(projects.surfShopCore.surfShopCoreCommon)
-    compileOnly("dev.slne.surf.transaction:surf-transaction-api:+")
 }
