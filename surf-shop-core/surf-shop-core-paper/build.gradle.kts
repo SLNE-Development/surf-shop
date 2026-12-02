@@ -5,14 +5,11 @@ plugins {
     id("dev.slne.surf.microservice")
 }
 
-surfRawPaperApi {
-    withCoreCommon()
-}
-
 surfMicroservice {
     withRabbitModule(RabbitModule.CLIENT_API)
 }
 
 dependencies {
     api(projects.surfShopCore.surfShopCoreCommon)
+    compileOnly(libs.surf.core.api.common)
 }
