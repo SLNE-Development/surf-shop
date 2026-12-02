@@ -1,7 +1,6 @@
 package dev.slne.surf.shop.paper.menu.edit.storage
 
 import com.google.common.collect.ImmutableMap
-import dev.slne.surf.api.core.messages.adventure.sendText
 import dev.slne.surf.api.paper.builder.buildLore
 import dev.slne.surf.api.paper.builder.displayName
 import dev.slne.surf.api.paper.inventory.framework.view.*
@@ -12,13 +11,12 @@ import dev.slne.surf.api.paper.inventory.framework.view.icon.ViewIconType
 import dev.slne.surf.api.paper.inventory.framework.viewFrame
 import dev.slne.surf.shop.api.shop.Shop
 import dev.slne.surf.api.paper.inventory.framework.view.state.initialState
-import dev.slne.surf.api.paper.inventory.framework.view.state.set
 import dev.slne.surf.api.paper.inventory.framework.view.state.get
-import dev.slne.surf.shop.paper.menu.ChestShopEditState
-import dev.slne.surf.shop.paper.menu.canEditShopStorageFromCurrentView
+import dev.slne.surf.shop.paper.menu.*
 import dev.slne.surf.shop.paper.menu.edit.editShopView
-import dev.slne.surf.shop.paper.menu.playGeneralClickSound
-import dev.slne.surf.shop.paper.menu.playNoSound
+import dev.slne.surf.shop.paper.util.sendTr
+import dev.slne.surf.shop.paper.util.text
+import java.util.*
 
 val itemStorageView: AbstractSurfView = surfView("Item Lager") {
     val shopState = initialState<Shop>("edit-shop")
@@ -37,8 +35,15 @@ val itemStorageView: AbstractSurfView = surfView("Item Lager") {
         layout("         ", "   A C   ", "B        ")
     }
 
+    onOpen {
+        translatedTitle("shop.menu.storage.title")
+    }
+
     onFirstRender {
-        layoutSlot('B', backItem).onClick { context ->
+        val viewer = player.uniqueId
+        val lockedStorageItem = lockedStorageItem(viewer)
+
+        layoutSlot('B', backItem(viewer)).onClick { context ->
             context.playGeneralClickSound()
             context.player.closeInventory()
 
@@ -53,15 +58,12 @@ val itemStorageView: AbstractSurfView = surfView("Item Lager") {
             !context.player.canEditShopStorageFromCurrentView()
         }
 
-        layoutSlot('A', insertItemsItem).displayIf { context ->
+        layoutSlot('A', insertItemsItem(viewer)).displayIf { context ->
             context.player.canEditShopStorageFromCurrentView()
         }.onClick { context ->
             context.playGeneralClickSound()
             if (!context.player.canEditShopStorageFromCurrentView()) {
-                context.player.sendText {
-                    appendErrorPrefix()
-                    error("Das Lager kannst du nur am Spawn bearbeiten.")
-                }
+                context.player.sendTr("shop.edit.storage-only-at-spawn")
                 context.player.playNoSound()
                 return@onClick
             }
@@ -78,19 +80,16 @@ val itemStorageView: AbstractSurfView = surfView("Item Lager") {
             !context.player.canEditShopStorageFromCurrentView()
         }
 
-        layoutSlot('C', removeItemsNotAvailable).displayIf { context ->
+        layoutSlot('C', removeItemsNotAvailable(viewer)).displayIf { context ->
             ChestShopEditState.getChest(context.player.uniqueId) != null
         }
 
-        layoutSlot('C', removeItemsItem).displayIf { context ->
+        layoutSlot('C', removeItemsItem(viewer)).displayIf { context ->
             ChestShopEditState.getChest(context.player.uniqueId) == null && context.player.canEditShopStorageFromCurrentView()
         }.onClick { context ->
             context.playGeneralClickSound()
             if (!context.player.canEditShopStorageFromCurrentView()) {
-                context.player.sendText {
-                    appendErrorPrefix()
-                    error("Das Lager kannst du nur am Spawn bearbeiten.")
-                }
+                context.player.sendTr("shop.edit.storage-only-at-spawn")
                 context.player.playNoSound()
                 return@onClick
             }
@@ -106,46 +105,40 @@ val itemStorageView: AbstractSurfView = surfView("Item Lager") {
     }
 }
 
-private val backItem = ViewIcon(ViewIconType.RELOAD, ViewIconColor.RED).build {
+private fun insertItemsItem(viewer: UUID) = ViewIcon(ViewIconType.PLUS, ViewIconColor.GREEN).build {
     displayName {
-        error("Zurück")
+        text(viewer, "shop.storage.insert.name")
     }
 }
 
-private val insertItemsItem = ViewIcon(ViewIconType.PLUS, ViewIconColor.GREEN).build {
+private fun removeItemsItem(viewer: UUID) = ViewIcon(ViewIconType.MINUS, ViewIconColor.RED).build {
     displayName {
-        success("Items einlagern")
+        text(viewer, "shop.storage.remove.name")
     }
 }
 
-private val removeItemsItem = ViewIcon(ViewIconType.MINUS, ViewIconColor.RED).build {
+private fun removeItemsNotAvailable(viewer: UUID) = ViewIcon(ViewIconType.CROSS, ViewIconColor.RED).build {
     displayName {
-        error("Items auslagern")
-    }
-}
-
-private val removeItemsNotAvailable = ViewIcon(ViewIconType.CROSS, ViewIconColor.RED).build {
-    displayName {
-        error("Items auslagern")
+        text(viewer, "shop.storage.remove.name")
     }
 
     buildLore {
         emptyLine()
         line {
-            error("Diese Funktion ist in Shop Kisten nicht verfügbar.")
+            text(viewer, "shop.storage.remove.not-in-chest")
         }
     }
 }
 
-private val lockedStorageItem = ViewIcon(ViewIconType.CROSS, ViewIconColor.RED).build {
+private fun lockedStorageItem(viewer: UUID) = ViewIcon(ViewIconType.CROSS, ViewIconColor.RED).build {
     displayName {
-        error("Nur am Spawn")
+        text(viewer, "shop.storage.locked.name")
     }
 
     buildLore {
         emptyLine()
         line {
-            error("Das Lager kannst du nur am Spawn bearbeiten.")
+            text(viewer, "shop.storage.locked.lore")
         }
     }
 }

@@ -1,12 +1,11 @@
 package dev.slne.surf.shop.paper.chest
 
-import dev.slne.surf.api.core.font.toSmallCaps
 import dev.slne.surf.api.paper.builder.buildItem
 import dev.slne.surf.api.paper.builder.buildLore
 import dev.slne.surf.api.paper.builder.displayName
+import dev.slne.surf.core.api.i18n.SurfTranslationsApi
 import dev.slne.surf.shop.paper.plugin
-import net.kyori.adventure.text.format.TextColor
-import net.kyori.adventure.text.format.TextDecoration
+import dev.slne.surf.shop.paper.util.shopColored
 import org.bukkit.Material
 import org.bukkit.NamespacedKey
 import org.bukkit.inventory.ItemStack
@@ -16,20 +15,25 @@ import org.bukkit.persistence.PersistentDataType
 
 object ShopChestRecipe {
     val SHOP_CHEST_KEY = NamespacedKey(plugin, "shop_chest")
-    private val SHOP_COLOR = TextColor.color(252, 233, 121)
+
+    /**
+     * The language of the shop chest item. The item is one shared stack (recipe result, dropped and
+     * kept in inventories), so it has no viewer; it carries the German texts.
+     */
+    private const val ITEM_LANGUAGE = "de"
 
     val shopChestItem: ItemStack = buildItem(Material.CHEST) {
         displayName {
-            coloredComponent("Shop Chest".toSmallCaps(), SHOP_COLOR, TextDecoration.BOLD)
+            append(SurfTranslationsApi.translate(ITEM_LANGUAGE, "shop.chest.item.name").shopColored())
         }
 
         buildLore {
             emptyLine()
             line {
-                spacer("Platziere diese Kiste, um einen".toSmallCaps())
+                append(SurfTranslationsApi.translate(ITEM_LANGUAGE, "shop.chest.item.lore-1"))
             }
             line {
-                spacer("Shop-Zugangspunkt zu erstellen.".toSmallCaps())
+                append(SurfTranslationsApi.translate(ITEM_LANGUAGE, "shop.chest.item.lore-2"))
             }
         }
 

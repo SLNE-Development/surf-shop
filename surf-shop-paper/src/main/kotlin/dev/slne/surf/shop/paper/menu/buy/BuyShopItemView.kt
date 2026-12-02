@@ -3,7 +3,6 @@ package dev.slne.surf.shop.paper.menu.buy
 import com.github.shynixn.mccoroutine.folia.launch
 import dev.slne.surf.api.core.font.toSmallCaps
 import dev.slne.surf.api.core.messages.adventure.buildText
-import dev.slne.surf.api.core.messages.adventure.sendText
 import dev.slne.surf.api.paper.builder.buildLore
 import dev.slne.surf.api.paper.builder.displayName
 import dev.slne.surf.api.paper.inventory.framework.view.*
@@ -25,17 +24,13 @@ import dev.slne.surf.shop.core.paper.util.item
 import dev.slne.surf.shop.core.paper.util.runOnOwningThread
 import dev.slne.surf.shop.core.paper.util.sellerName
 import dev.slne.surf.shop.core.paper.util.updatedShop
-import dev.slne.surf.shop.paper.hook.AuxProtectHook
 import dev.slne.surf.shop.paper.menu.*
 import dev.slne.surf.shop.paper.plugin
-import dev.slne.surf.shop.paper.util.appendBlob
-import dev.slne.surf.shop.paper.util.displayKey
-import dev.slne.surf.shop.paper.util.formatPriceNice
+import dev.slne.surf.shop.paper.util.*
 import kotlinx.coroutines.CancellationException
 import java.util.logging.Level
 import me.devnatan.inventoryframework.context.RenderContext
 import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 
@@ -60,7 +55,19 @@ val buyShopItemView: AbstractSurfView = surfView("Items Kaufen") {
         layout("         ", "    I C  ", "B        ")
     }
 
+    onOpen {
+        translatedTitle("shop.menu.buy.title")
+    }
+
     onFirstRender {
+        val viewer = player.uniqueId
+
+        fun entry(key: String, vararg placeholders: Pair<String, Any?>) = buildText {
+            spacer("-")
+            appendSpace()
+            shopText(viewer, key, *placeholders)
+        }
+
         layoutSlot('I')
             .renderWith {
                 val initialShop = shopState[this@onFirstRender]
@@ -72,59 +79,32 @@ val buyShopItemView: AbstractSurfView = surfView("Items Kaufen") {
                     val newEntries = mutableListOf<Component>()
 
                     newEntries.add(Component.empty())
-                    newEntries.add(buildText {
-                        shopColored("Shopinformationen".toSmallCaps(), TextDecoration.BOLD)
-                    })
+                    newEntries.add(buildText { shopText(viewer, "shop.buy.shop-info") })
 
-                    newEntries.add(buildText {
-                        spacer("-")
-                        appendSpace()
-                        shopColored("Einzelpreis: ")
-                        variableValue(shop.pricePerItem)
-                    })
+                    newEntries.add(entry("shop.buy.unit-price", "price" to shop.pricePerItem.toString()))
 
-                    newEntries.add(buildText {
-                        spacer("-")
-                        appendSpace()
-                        shopColored("Auf Lager: ")
-                        if (shop.storedItemCount > 0) {
-                            variableValue("${shop.storedItemCount} Items")
-                        } else {
-                            error("Ausverkauft")
-                        }
-                    })
+                    newEntries.add(
+                        if (shop.storedItemCount > 0) entry("shop.item.stock", "count" to shop.storedItemCount)
+                        else entry("shop.item.sold-out")
+                    )
 
-                    newEntries.add(buildText {
-                        spacer("-")
-                        appendSpace()
-                        shopColored("Verkäufer: ")
-                        variableValue(shop.sellerName)
-                    })
+                    newEntries.add(entry("shop.item.seller", "seller" to shop.sellerName))
 
                     newEntries.add(Component.empty())
 
-                    newEntries.add(buildText {
-                        shopColored("Kaufsinformationen".toSmallCaps(), TextDecoration.BOLD)
-                    })
+                    newEntries.add(buildText { shopText(viewer, "shop.buy.purchase-info") })
 
-                    newEntries.add(buildText {
-                        spacer("-")
-                        appendSpace()
-                        shopColored("Anzahl: ")
-                        variableValue(amount)
-                    })
+                    newEntries.add(entry("shop.buy.amount", "amount" to amount))
 
-                    newEntries.add(buildText {
-                        spacer("-")
-                        appendSpace()
-                        shopColored("Gesamtpreis: ")
-                        variableValue(formatPriceNice(ShopPriceRules.totalPrice(shop.pricePerItem, amount)))
-                    })
+                    newEntries.add(
+                        entry(
+                            "shop.buy.total",
+                            "price" to formatPriceNice(ShopPriceRules.totalPrice(shop.pricePerItem, amount))
+                        )
+                    )
 
                     newEntries.add(Component.empty())
-                    newEntries.add(buildText {
-                        shopColored("Anzahl".toSmallCaps(), TextDecoration.BOLD)
-                    })
+                    newEntries.add(buildText { shopText(viewer, "shop.buy.amount-title") })
 
                     newEntries.add(buildText {
                         appendBlob()
@@ -162,19 +142,13 @@ val buyShopItemView: AbstractSurfView = surfView("Items Kaufen") {
                 context.playGeneralClickSound()
 
                 if (!context.player.canUseShopTransactionsFromCurrentView()) {
-                    context.player.sendText {
-                        appendInfoPrefix()
-                        info("Dieser Shop ist hier nur zur Ansicht. Zum Kaufen musst du zum Spawn.")
-                    }
+                    context.player.sendTr("shop.buy.view-only")
                     context.player.playNoSound()
                     return@onClick
                 }
 
                 val currentShop = shopState[context].updatedShop ?: run {
-                    context.player.sendText {
-                        appendErrorPrefix()
-                        error("Dieser Shop existiert nicht mehr!")
-                    }
+                    context.player.sendTr("shop.buy.shop-gone")
 
                     context.player.playNoSound()
                     if (StaticShopState.isInStaticShop(context.player.uniqueId)) {
@@ -191,10 +165,7 @@ val buyShopItemView: AbstractSurfView = surfView("Items Kaufen") {
                 val stock = currentShop.storedItemCount
 
                 if (stock <= 0) {
-                    context.player.sendText {
-                        appendErrorPrefix()
-                        error("Dieser Shop ist ausverkauft!")
-                    }
+                    context.player.sendTr("shop.buy.sold-out")
                     context.player.playNoSound()
                     context.update()
                     return@onClick
@@ -213,19 +184,13 @@ val buyShopItemView: AbstractSurfView = surfView("Items Kaufen") {
 
                 when {
                     newAmount < 1 -> {
-                        context.player.sendText {
-                            appendErrorPrefix()
-                            error("Die Menge muss mindestens 1 betragen!")
-                        }
+                        context.player.sendTr("shop.buy.amount-too-low")
                         context.player.playNoSound()
                         amountState[context] = current
                     }
 
                     newAmount > stock -> {
-                        context.player.sendText {
-                            appendErrorPrefix()
-                            error("Es sind nicht genügend Items auf Lager! (Verfügbar: $stock)")
-                        }
+                        context.player.sendTr("shop.buy.not-enough-stock-available", "stock" to stock)
                         context.player.playNoSound()
                         amountState[context] = current
                     }
@@ -240,33 +205,30 @@ val buyShopItemView: AbstractSurfView = surfView("Items Kaufen") {
             .renderWith {
                 ViewIcon(ViewIconType.CHECK, ViewIconColor.GREEN).build {
                     displayName {
-                        success("Kaufen")
+                        text(viewer, "shop.buy.button.name")
                     }
 
                     buildLore {
                         emptyLine()
                         line {
                             appendBlob()
-                            spacer(
-                                "Klicke um die Items zu kaufen.".toSmallCaps(),
-                                TextDecoration.BOLD
-                            )
+                            text(viewer, "shop.buy.button.lore")
                         }
 
                         emptyLine()
                         line {
                             spacer("-")
                             appendSpace()
-                            shopColored("Anzahl: ")
-                            variableValue(amountState[this@onFirstRender])
+                            shopText(viewer, "shop.buy.amount", "amount" to amountState[this@onFirstRender])
                         }
 
                         line {
                             spacer("-")
                             appendSpace()
-                            shopColored("Gesamtpreis: ")
-                            variableValue(
-                                formatPriceNice(
+                            shopText(
+                                viewer,
+                                "shop.buy.total",
+                                "price" to formatPriceNice(
                                     ShopPriceRules.totalPrice(
                                         shopState[this@onFirstRender].pricePerItem,
                                         amountState[this@onFirstRender]
@@ -281,19 +243,13 @@ val buyShopItemView: AbstractSurfView = surfView("Items Kaufen") {
                 context.playGeneralClickSound()
 
                 if (!context.player.canUseShopTransactionsFromCurrentView()) {
-                    context.player.sendText {
-                        appendInfoPrefix()
-                        info("Dieser Shop ist hier nur zur Ansicht. Zum Kaufen musst du zum Spawn.")
-                    }
+                    context.player.sendTr("shop.buy.view-only")
                     context.player.playNoSound()
                     return@onClick
                 }
 
                 val shop = shopState[context].updatedShop ?: run {
-                    context.player.sendText {
-                        appendErrorPrefix()
-                        error("Dieser Shop existiert nicht mehr!")
-                    }
+                    context.player.sendTr("shop.buy.shop-gone")
 
                     context.player.playNoSound()
                     if (StaticShopState.isInStaticShop(context.player.uniqueId)) {
@@ -310,20 +266,14 @@ val buyShopItemView: AbstractSurfView = surfView("Items Kaufen") {
                 val amount = amountState[context]
 
                 if (shop.isBlocked) {
-                    context.player.sendText {
-                        appendErrorPrefix()
-                        error("Du kannst derzeit keine Items in diesem Shop kaufen!")
-                    }
+                    context.player.sendTr("shop.buy.blocked")
 
                     context.player.playNoSound()
                     return@onClick
                 }
 
                 if (shop.storedItemCount < amount) {
-                    context.player.sendText {
-                        appendErrorPrefix()
-                        error("Es sind nicht genügend Items auf Lager!")
-                    }
+                    context.player.sendTr("shop.buy.not-enough-stock")
 
                     context.player.playNoSound()
                     return@onClick
@@ -332,10 +282,7 @@ val buyShopItemView: AbstractSurfView = surfView("Items Kaufen") {
                 // The shop this view was opened with is the quote; refuse if the price changed since.
                 val quotedShop = shopState[context]
                 if (quotedShop.pricePerItem != shop.pricePerItem) {
-                    context.player.sendText {
-                        appendErrorPrefix()
-                        error("Der Preis dieses Shops hat sich geändert. Bitte prüfe den neuen Preis.")
-                    }
+                    context.player.sendTr("shop.buy.price-changed")
 
                     context.player.playNoSound()
                     openListView(this@onFirstRender)
@@ -343,10 +290,7 @@ val buyShopItemView: AbstractSurfView = surfView("Items Kaufen") {
                 }
 
                 if (!ShopPriceRules.isAllowedTotal(ShopPriceRules.totalPrice(shop.pricePerItem, amount))) {
-                    context.player.sendText {
-                        appendErrorPrefix()
-                        error("Der Gesamtpreis ist zu hoch. Bitte kaufe weniger Items.")
-                    }
+                    context.player.sendTr("shop.buy.total-too-high")
 
                     context.player.playNoSound()
                     return@onClick
@@ -381,7 +325,7 @@ val buyShopItemView: AbstractSurfView = surfView("Items Kaufen") {
             }
         this.layoutSlot('B', ViewIcon(ViewIconType.RELOAD, ViewIconColor.RED).build {
             displayName {
-                error("Abbrechen")
+                text(viewer, "shop.menu.cancel")
             }
         }).onClick { context ->
             context.playGeneralClickSound()
@@ -409,49 +353,37 @@ private fun openListView(context: RenderContext) {
     }
 }
 
-private fun Player.sendBuyResult(result: Deal.DealResult, quotedShop: Shop) = sendText {
-    fun failure(message: String) {
-        appendErrorPrefix()
-        error(message)
-    }
+private fun Player.sendBuyResult(result: Deal.DealResult, quotedShop: Shop) = when (result) {
+    is Deal.DealResult.Success -> sendTr(
+        "shop.buy.success",
+        "amount" to result.deal.amount,
+        "price" to formatPriceNice(ShopPriceRules.totalPrice(quotedShop.pricePerItem, result.deal.amount))
+    )
 
-    when (result) {
-        is Deal.DealResult.Success -> {
-            appendSuccessPrefix()
-            success(
-                "Du hast erfolgreich ${result.deal.amount} Items für ${
-                    formatPriceNice(ShopPriceRules.totalPrice(quotedShop.pricePerItem, result.deal.amount))
-                } gekauft!"
-            )
-        }
+    Deal.DealResult.InsufficientStock -> sendTr("shop.buy.not-enough-stock")
+    Deal.DealResult.SelfInsufficientFounds,
+    Deal.DealResult.OtherInsufficientFounds -> sendTr("shop.buy.insufficient-funds")
 
-        Deal.DealResult.InsufficientStock -> failure("Es sind nicht genügend Items auf Lager!")
-        Deal.DealResult.SelfInsufficientFounds,
-        Deal.DealResult.OtherInsufficientFounds -> failure("Du hast nicht genügend Geld, um diesen Kauf zu tätigen!")
-
-        Deal.DealResult.ShopBlocked -> failure("Du kannst derzeit keine Items in diesem Shop kaufen!")
-        Deal.DealResult.ShopDeleted -> failure("Dieser Shop existiert nicht mehr!")
-        Deal.DealResult.TransactionFailed -> failure(
-            "Der Kauf konnte nicht abgeschlossen werden. Falls dir Geld abgebucht wurde, melde dich bitte beim Support. (TRANSACTION_FAILED)"
-        )
-
-        Deal.DealResult.PlayerNotFound -> failure("Es ist ein Fehler aufgetreten. (PLAYER_NOT_FOUND)")
-    }
+    Deal.DealResult.ShopBlocked -> sendTr("shop.buy.blocked")
+    Deal.DealResult.ShopDeleted -> sendTr("shop.buy.shop-gone")
+    Deal.DealResult.TransactionFailed -> sendTr("shop.buy.transaction-failed")
+    Deal.DealResult.PlayerNotFound -> sendTr("shop.buy.player-not-found")
 }
 
 private fun notifySeller(buyerName: String, shop: Shop, amount: Int) {
-    Bukkit.getPlayer(shop.seller)?.sendText {
-        appendInfoPrefix()
-        variableValue(buyerName)
-        info(" hat gerade ")
-        append {
-            if (amount > 1) {
-                variableValue("${amount}x ")
-            }
-            append(shop.item.displayName())
-            hoverEvent(shop.item.asHoverEvent())
+    val seller = Bukkit.getPlayer(shop.seller) ?: return
+    val item = buildText {
+        if (amount > 1) {
+            variableValue("${amount}x ")
         }
-        info(" gekauft.")
-        spacer(" (${formatPriceNice(ShopPriceRules.totalPrice(shop.pricePerItem, amount))} - 3% Steuern)")
+        append(shop.item.displayName())
+        hoverEvent(shop.item.asHoverEvent())
     }
+
+    seller.sendTr(
+        "shop.buy.seller-notify",
+        "buyer" to buyerName,
+        "item" to item,
+        "price" to formatPriceNice(ShopPriceRules.totalPrice(shop.pricePerItem, amount))
+    )
 }

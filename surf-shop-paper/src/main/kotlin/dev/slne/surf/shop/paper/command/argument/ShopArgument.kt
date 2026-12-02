@@ -6,7 +6,7 @@ import dev.jorel.commandapi.arguments.Argument
 import dev.jorel.commandapi.arguments.ArgumentSuggestions
 import dev.jorel.commandapi.arguments.CustomArgument
 import dev.jorel.commandapi.arguments.StringArgument
-import dev.slne.surf.api.core.messages.adventure.buildText
+import dev.slne.surf.core.api.i18n.SurfTranslationsApi
 import dev.slne.surf.shop.api.shop.Shop
 import dev.slne.surf.shop.core.common.service.ShopService
 import java.util.*
@@ -17,10 +17,8 @@ class ShopArgument(nodeName: String) :
             .getOrNull()
             ?.let(ShopService::getShop)
             ?: throw CustomArgumentException.fromAdventureComponent(
-                buildText {
-                    appendErrorPrefix()
-                    error("Der Shop wurde nicht gefunden.")
-                })
+                SurfTranslationsApi.translate(info.sender(), "shop.argument.shop-not-found")
+            )
     }) {
     init {
         this.replaceSuggestions(

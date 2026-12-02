@@ -18,13 +18,6 @@ val View.outlineItem: ItemStack
         }
     }
 
-val View.loadingItem
-    get() = buildItem(Material.YELLOW_STAINED_GLASS_PANE) {
-        displayName {
-            shopColored("Lädt...")
-        }
-    }
-
 fun Player.playNoSound() = this.playSound(true) {
     type(Sound.ENTITY_VILLAGER_NO)
 }

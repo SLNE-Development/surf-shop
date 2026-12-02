@@ -6,6 +6,8 @@ import dev.slne.surf.api.core.util.mutableObject2ObjectMapOf
 import dev.slne.surf.api.paper.event.register
 import dev.slne.surf.api.paper.extensions.pluginManager
 import dev.slne.surf.api.paper.inventory.framework.register
+import dev.slne.surf.core.api.i18n.SurfTranslationsApi
+import dev.slne.surf.core.api.i18n.TranslationRegistration
 import dev.slne.surf.shop.api.shop.ShopSortingType
 import dev.slne.surf.shop.core.common.service.DealService
 import dev.slne.surf.shop.core.common.service.ShopService
@@ -43,6 +45,9 @@ import java.util.*
 
 val plugin get() = JavaPlugin.getPlugin(PaperMain::class.java)
 
+/** The namespace of this plugin's texts, `i18n/shop/<language>.yml`. */
+const val TRANSLATION_NAMESPACE = "shop"
+
 class PaperMain : SuspendingJavaPlugin() {
     val sorts = mutableObject2ObjectMapOf<UUID, ShopSortingType>()
     fun getSorting(player: UUID) = sorts.getOrDefault(player, ShopSortingType.ITEM_NAME)
@@ -51,6 +56,7 @@ class PaperMain : SuspendingJavaPlugin() {
     }
 
     override suspend fun onLoadAsync() {
+        registerShopTranslations()
         PaperShopInstance.paperLoader.onLoad()
         DealServiceImpl.plugin = this
 
@@ -103,6 +109,15 @@ class PaperMain : SuspendingJavaPlugin() {
         // Queued deliveries live in memory only; whatever is left must be reconciled by hand.
         DealService.reportPendingDeliveries()
         PaperShopInstance.paperLoader.onDisable()
+    }
+
+    private fun registerShopTranslations() {
+        when (val result = SurfTranslationsApi.registerTranslations(TRANSLATION_NAMESPACE, javaClass.classLoader)) {
+            is TranslationRegistration.Registered ->
+                result.warnings.forEach { logger.warning("Translation problem: $it") }
+
+            else -> logger.severe("Translations of $TRANSLATION_NAMESPACE not registered: $result")
+        }
     }
 
     val hasFancyHolograms get() = pluginManager.isPluginEnabled("FancyHolograms")

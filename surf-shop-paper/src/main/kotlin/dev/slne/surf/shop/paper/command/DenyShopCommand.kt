@@ -2,7 +2,7 @@ package dev.slne.surf.shop.paper.command
 
 import dev.jorel.commandapi.kotlindsl.commandTree
 import dev.jorel.commandapi.kotlindsl.playerExecutor
-import dev.slne.surf.api.core.messages.adventure.sendText
+import dev.slne.surf.core.api.i18n.SurfTranslationsApi
 import dev.slne.surf.shop.core.paper.util.denyShopKey
 import dev.slne.surf.shop.paper.permission.PermissionRegistry
 import org.bukkit.persistence.PersistentDataType
@@ -13,10 +13,7 @@ fun denyShopCommand() = commandTree("denyshop") {
         val item = player.inventory.itemInMainHand
 
         if (item.isEmpty) {
-            player.sendText {
-                appendErrorPrefix()
-                error("Du musst das Item in der Hand halten, das du verbieten/erlauben möchtest.")
-            }
+            SurfTranslationsApi.sendTranslated(player, "shop.deny.no-item")
             return@playerExecutor
         }
 
@@ -26,18 +23,12 @@ fun denyShopCommand() = commandTree("denyshop") {
             item.editPersistentDataContainer {
                 it.remove(denyShopKey)
             }
-            player.sendText {
-                appendSuccessPrefix()
-                success("Das Item ist nun wieder erlaubt.")
-            }
+            SurfTranslationsApi.sendTranslated(player, "shop.deny.allowed")
         } else {
             item.editPersistentDataContainer {
                 it.set(denyShopKey, PersistentDataType.BOOLEAN, true)
             }
-            player.sendText {
-                appendSuccessPrefix()
-                success("Das Item ist nun verboten.")
-            }
+            SurfTranslationsApi.sendTranslated(player, "shop.deny.denied")
         }
     }
 }

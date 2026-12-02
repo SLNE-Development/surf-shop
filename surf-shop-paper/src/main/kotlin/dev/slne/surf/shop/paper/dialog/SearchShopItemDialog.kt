@@ -4,21 +4,32 @@ import dev.slne.surf.api.paper.dialog.search.searchDialog
 import dev.slne.surf.api.paper.inventory.framework.viewFrame
 import dev.slne.surf.shop.paper.menu.OwnShopState
 import dev.slne.surf.shop.paper.menu.ownShopsListView
-import dev.slne.surf.shop.paper.menu.shopColored
 import dev.slne.surf.shop.paper.menu.shopListView
 import dev.slne.surf.shop.paper.util.searchInputCache
+import dev.slne.surf.shop.paper.util.shopColored
+import dev.slne.surf.shop.paper.util.tr
+import org.bukkit.entity.Player
 
 @Suppress("UnstableApiUsage")
-fun searchShopItemDialog(initial: String) = searchDialog(
+fun searchShopItemDialog(viewer: Player, initial: String) = searchDialog(
     title = {
-        shopColored("Suche ein Item...")
+        append(viewer.tr("shop.dialog.search.title").shopColored())
     },
     searchInput = {
         initialValue = initial
+        label = { append(viewer.tr("shop.dialog.search.input")) }
+    },
+    searchButton = {
+        label = { append(viewer.tr("shop.dialog.search.button")) }
+        tooltip = { append(viewer.tr("shop.dialog.search.button-hover")) }
+    },
+    cancelButton = {
+        label = { append(viewer.tr("shop.dialog.search.cancel")) }
+        tooltip = { append(viewer.tr("shop.dialog.search.cancel-hover")) }
     },
     body = {
         plainMessage {
-            shopColored("Gib den Namen eines Items ein, um nach Shops zu suchen. Suche nach Verzauberungsnamen (z.b. \"Mending\" oder \"Soulbound\"), Potion-Effekten (z.b. \"Fire Resistence\") oder nutze @Spielername um nach einem Verkäufer zu suchen.")
+            append(viewer.tr("shop.dialog.search.body").shopColored())
         }
     },
     onSearch = { player, query ->

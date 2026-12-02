@@ -3,8 +3,6 @@ package dev.slne.surf.shop.paper.menu.delete
 import com.github.shynixn.mccoroutine.folia.entityDispatcher
 import com.github.shynixn.mccoroutine.folia.launch
 import com.google.common.collect.ImmutableMap
-import dev.slne.surf.api.core.font.toSmallCaps
-import dev.slne.surf.api.core.messages.adventure.sendText
 import dev.slne.surf.api.paper.builder.displayName
 import dev.slne.surf.api.paper.inventory.framework.view.*
 import dev.slne.surf.api.paper.inventory.framework.view.container.dsl.blockRow
@@ -21,6 +19,8 @@ import dev.slne.surf.shop.paper.chest.shopChestSetupView
 import dev.slne.surf.shop.paper.hook.AuxProtectHook
 import dev.slne.surf.shop.paper.menu.*
 import dev.slne.surf.shop.paper.plugin
+import dev.slne.surf.shop.paper.util.sendTr
+import dev.slne.surf.shop.paper.util.text
 import kotlinx.coroutines.withContext
 
 val deleteShopView: AbstractSurfView = surfView("Shop löschen") {
@@ -36,10 +36,16 @@ val deleteShopView: AbstractSurfView = surfView("Shop löschen") {
         blockRow(3)
     }
 
+    onOpen {
+        translatedTitle("shop.menu.delete.title")
+    }
+
     onFirstRender {
+        val viewer = player.uniqueId
+
         slot(2, 4, ViewIcon(ViewIconType.CROSS, ViewIconColor.RED).build {
             displayName {
-                error("Abbrechen".toSmallCaps())
+                text(viewer, "shop.delete.cancel")
             }
         }).onClick { context ->
             context.playGeneralClickSound()
@@ -63,30 +69,21 @@ val deleteShopView: AbstractSurfView = surfView("Shop löschen") {
         slot(1, 5, shop.item.clone())
         slot(2, 6, ViewIcon(ViewIconType.CHECK, ViewIconColor.GREEN).build {
             displayName {
-                success("Shop löschen")
+                text(viewer, "shop.delete.confirm")
             }
         }).onClick { context ->
             context.playGeneralClickSound()
 
             if (!context.player.canDeleteShopFromCurrentView()) {
-                context.player.sendText {
-                    appendInfoPrefix()
-                    info("Shops kannst du nur am Spawn löschen.")
-                }
+                context.player.sendTr("shop.delete.only-at-spawn")
                 context.player.playNoSound()
                 return@onClick
             }
 
-            context.player.sendText {
-                appendInfoPrefix()
-                info("Der Shop wird gelöscht...")
-            }
+            context.player.sendTr("shop.delete.deleting")
 
             if (shop.storedItemCount > 0) {
-                context.player.sendText {
-                    appendErrorPrefix()
-                    error("Der Shop enthält noch ${shop.storedItemCount} gelagerte Items. Bitte entferne diese zuerst, bevor du den Shop löschen kannst.")
-                }
+                context.player.sendTr("shop.delete.has-stock", "count" to shop.storedItemCount)
                 return@onClick
             }
 
@@ -97,10 +94,7 @@ val deleteShopView: AbstractSurfView = surfView("Shop löschen") {
                     AuxProtectHook.logDelete(context.player, shop)
                 }
 
-                context.player.sendText {
-                    appendSuccessPrefix()
-                    success("Der Shop wurde erfolgreich gelöscht.")
-                }
+                context.player.sendTr("shop.delete.deleted")
 
                 withContext(plugin.entityDispatcher(context.player)) {
                     val chest = ChestShopEditState.getChest(context.player.uniqueId)

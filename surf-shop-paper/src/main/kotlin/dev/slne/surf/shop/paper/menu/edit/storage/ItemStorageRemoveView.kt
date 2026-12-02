@@ -3,7 +3,6 @@ package dev.slne.surf.shop.paper.menu.edit.storage
 import com.github.shynixn.mccoroutine.folia.launch
 import com.google.common.collect.ImmutableMap
 import dev.slne.surf.api.core.messages.adventure.playSound
-import dev.slne.surf.api.core.messages.adventure.sendText
 import dev.slne.surf.api.paper.builder.buildItem
 import dev.slne.surf.api.paper.builder.displayName
 import dev.slne.surf.api.paper.inventory.framework.view.*
@@ -25,12 +24,12 @@ import dev.slne.surf.api.paper.inventory.framework.view.state.set
 import dev.slne.surf.api.paper.inventory.framework.view.state.StateHandle
 import dev.slne.surf.shop.paper.dialog.edit.createEditSpecificRemoveAmountPriceDialog
 import dev.slne.surf.shop.paper.hook.AuxProtectHook
-import dev.slne.surf.shop.paper.menu.canEditShopStorageFromCurrentView
-import dev.slne.surf.shop.paper.menu.playGeneralClickSound
-import dev.slne.surf.shop.paper.menu.playNoSound
-import dev.slne.surf.shop.paper.menu.shopColored
+import dev.slne.surf.shop.paper.menu.*
 import dev.slne.surf.shop.paper.plugin
-import dev.slne.surf.shop.paper.util.sendSupportError
+import dev.slne.surf.shop.paper.util.sendTr
+import dev.slne.surf.shop.paper.util.shopText
+import dev.slne.surf.shop.paper.util.text
+import java.util.*
 import kotlinx.coroutines.CancellationException
 import me.devnatan.inventoryframework.context.RenderContext
 import me.devnatan.inventoryframework.context.SlotClickContext
@@ -66,14 +65,17 @@ val itemStorageRemoveView: AbstractSurfView = surfView("Anzahl auswählen") {
         )
     }
 
+    onOpen {
+        translatedTitle("shop.menu.storage-remove.title")
+    }
+
     onFirstRender {
-        layoutSlot('W', ownItem).onClick { context ->
+        val viewer = player.uniqueId
+
+        layoutSlot('W', ownAmountItem(viewer)).onClick { context ->
             context.playGeneralClickSound()
             if (!context.player.canEditShopStorageFromCurrentView()) {
-                context.player.sendText {
-                    appendErrorPrefix()
-                    error("Das Lager kannst du nur am Spawn bearbeiten.")
-                }
+                context.player.sendTr("shop.edit.storage-only-at-spawn")
                 context.player.playNoSound()
                 return@onClick
             }
@@ -81,12 +83,13 @@ val itemStorageRemoveView: AbstractSurfView = surfView("Anzahl auswählen") {
             context.player.closeInventory()
             context.player.showDialog(
                 createEditSpecificRemoveAmountPriceDialog(
+                    context.player,
                     shopState.get(this)
                 )
             )
         }
 
-        layoutSlot('Q', quitItem).onClick { click ->
+        layoutSlot('Q', backItem(viewer)).onClick { click ->
             click.playGeneralClickSound()
             click.openForPlayer(
                 itemStorageView::class.java,
@@ -120,13 +123,10 @@ val itemStorageRemoveView: AbstractSurfView = surfView("Anzahl auswählen") {
             handleIncrement(this, context, 64, shopState, amountState)
         }
 
-        layoutSlot('B', continueItem).onClick { context ->
+        layoutSlot('B', payOutItem(viewer)).onClick { context ->
             context.playGeneralClickSound()
             if (!context.player.canEditShopStorageFromCurrentView()) {
-                context.player.sendText {
-                    appendErrorPrefix()
-                    error("Das Lager kannst du nur am Spawn bearbeiten.")
-                }
+                context.player.sendTr("shop.edit.storage-only-at-spawn")
                 context.player.playNoSound()
                 return@onClick
             }
@@ -134,10 +134,7 @@ val itemStorageRemoveView: AbstractSurfView = surfView("Anzahl auswählen") {
             val toRemove = amountState.get(context)
 
             if (toRemove <= 0) {
-                context.player.sendText {
-                    appendErrorPrefix()
-                    error("Du musst mindestens 1 Item entfernen.")
-                }
+                context.player.sendTr("shop.storage.remove.at-least-one")
                 return@onClick
             }
 
@@ -169,7 +166,7 @@ val itemStorageRemoveView: AbstractSurfView = surfView("Anzahl auswählen") {
                         throw e
                     } catch (e: Exception) {
                         logger.log(Level.SEVERE, "${notHandedOut(removed, shop, player)} Delivery failed.", e)
-                        player.sendSupportError("Beim Entnehmen ist ein Fehler aufgetreten.")
+                        player.sendTr("shop.storage.remove.support-error")
                         return@launch
                     }
 
@@ -183,23 +180,18 @@ val itemStorageRemoveView: AbstractSurfView = surfView("Anzahl auswählen") {
                         AuxProtectHook.logWithdraw(player, shop, removed)
                     }
 
-                    player.sendText {
-                        appendSuccessPrefix()
-                        if (removed < toRemove) {
-                            success("Der Shop wurde aktualisiert. Es konnten aber nur ")
-                            variableValue(removed)
-                            success(" von ")
-                            variableValue(toRemove)
-                            success(" Items entnommen werden, da der Shop nur noch ")
-                            variableValue(removed)
-                            success(" Items gelagert hatte.")
-                        } else {
-                            success("Der Shop wurde aktualisiert und ")
-                            variableValue(removed)
-                            success(" Items wurden entnommen. Es sind nun noch ")
-                            variableValue(updatedShop.storedItemCount)
-                            success(" Items in den Shop gelagert.")
-                        }
+                    if (removed < toRemove) {
+                        player.sendTr(
+                            "shop.storage.remove.done-partial",
+                            "removed" to removed,
+                            "requested" to toRemove
+                        )
+                    } else {
+                        player.sendTr(
+                            "shop.storage.remove.done",
+                            "removed" to removed,
+                            "stock" to updatedShop.storedItemCount
+                        )
                     }
                 } finally {
                     ShopService.unblockShop(shop)
@@ -209,10 +201,7 @@ val itemStorageRemoveView: AbstractSurfView = surfView("Anzahl auswählen") {
                     val current = shopState.get(this@onFirstRender).updatedShop
 
                     if (current == null) {
-                        player.sendText {
-                            appendErrorPrefix()
-                            error("Der Shop existiert nicht mehr.")
-                        }
+                        player.sendTr("shop.edit.shop-gone")
                         player.closeInventory()
                     } else {
                         context.openForPlayer(itemStorageView::class.java, ImmutableMap.of("edit-shop", current))
@@ -225,10 +214,6 @@ val itemStorageRemoveView: AbstractSurfView = surfView("Anzahl auswählen") {
             valueItem(this, shopState, amountState)
         }
     }
-}
-
-private val quitItem = ViewIcon(ViewIconType.RELOAD, ViewIconColor.RED).build {
-    displayName { error("Zurück") }
 }
 
 private fun handleIncrement(
@@ -246,10 +231,7 @@ private fun handleIncrement(
     val newAmount = amountState.get(render) + delta
 
     if (newAmount > currentStock) {
-        context.player.sendText {
-            appendErrorPrefix()
-            error("Es sind nicht genügend Items auf Lager!")
-        }
+        context.player.sendTr("shop.buy.not-enough-stock")
         return
     }
 
@@ -267,10 +249,10 @@ private fun valueItem(
     amountState: StateHandle<MutableState<Int>>
 ) = buildItem(Material.GOLD_INGOT) {
     displayName {
-        shopColored("Anzahl: ", TextDecoration.BOLD)
-        appendSpace()
-        shopColored(
-            "${amountState.get(context)}/" + shopState.get(context)
+        shopText(
+            context.player.uniqueId,
+            "shop.storage.remove.value",
+            "amount" to "${amountState.get(context)}/" + shopState.get(context)
                 ?.shopUuid
                 ?.let(ShopService::getShop)
                 ?.storedItemCount
@@ -294,12 +276,12 @@ private val minusThirtyTwo = ViewIcon(ViewIconType.MINUS, ViewIconColor.RED).bui
     displayName { error("-64") }
 }
 
-private val continueItem = ViewIcon(ViewIconType.CHECK, ViewIconColor.GREEN).build {
-    displayName { success("Auszahlen") }
+private fun payOutItem(viewer: UUID) = ViewIcon(ViewIconType.CHECK, ViewIconColor.GREEN).build {
+    displayName { text(viewer, "shop.storage.remove.pay-out") }
 }
 
-private val ownItem = ViewIcon(ViewIconType.BELL, ViewIconColor.YELLOW).build {
-    displayName { shopColored("Eigene Anzahl eingeben") }
+private fun ownAmountItem(viewer: UUID) = ViewIcon(ViewIconType.BELL, ViewIconColor.YELLOW).build {
+    displayName { shopText(viewer, "shop.storage.remove.own-amount") }
 }
 
 private fun notHandedOut(amount: Int, shop: Shop, player: Player) =
@@ -317,20 +299,17 @@ private fun reportFailedWithdrawal(player: Player, shop: Shop, requested: Int, r
                         "Verify the shop stock.",
                 result.cause
             )
-            player.sendSupportError("Beim Entnehmen ist ein Fehler aufgetreten.")
+            player.sendTr("shop.storage.remove.support-error")
         }
 
         else -> {
             if (result is StockChangeResult.Rejected) {
                 logger.warning("Withdrawal of $requested items from shop ${shop.shopUuid} was rejected: ${result.reason}")
             }
-            player.sendText {
-                appendErrorPrefix()
-                error(
-                    if (result == StockChangeResult.NotFound) "Der Shop existiert nicht mehr."
-                    else "Die Items konnten nicht entnommen werden."
-                )
-            }
+            player.sendTr(
+                if (result == StockChangeResult.NotFound) "shop.edit.shop-gone"
+                else "shop.storage.remove.failed"
+            )
         }
     }
 }
