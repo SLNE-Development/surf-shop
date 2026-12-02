@@ -10,26 +10,26 @@ import dev.slne.surf.api.paper.dialog.type
 import dev.slne.surf.api.paper.inventory.framework.viewFrame
 import dev.slne.surf.shop.api.shop.Shop
 import dev.slne.surf.shop.paper.menu.edit.storage.itemStorageRemoveView
-import dev.slne.surf.shop.paper.menu.shopColored
 import dev.slne.surf.shop.paper.plugin
+import dev.slne.surf.shop.paper.util.shopColored
+import dev.slne.surf.shop.paper.util.tr
+import org.bukkit.entity.Player
 
 @Suppress("UnstableApiUsage")
 fun createEditSpecificRemoveAmountPriceDialog(
+    viewer: Player,
     shop: Shop
 ) = dialog {
     base {
-        title { shopColored("Anzahl auswählen") }
+        title { append(viewer.tr("shop.dialog.amount.title").shopColored()) }
         body {
             plainMessage {
-                info("Hier kannst du die Anzahl angeben, die du an Items auszahlen möchtest.")
-                appendNewline(2)
-                appendWarningPrefix()
-                error("Bitte beachte, das die Anzahl nicht kleiner als 1 sein darf.")
+                append(viewer.tr("shop.dialog.amount.body"))
             }
 
             input {
                 text("amount") {
-                    label { shopColored("Anzahl an Items") }
+                    label { append(viewer.tr("shop.dialog.amount.input").shopColored()) }
                     width(300)
                     initial(if (shop.storedItemCount > 64) "64" else shop.storedItemCount.toString())
                     maxLength(5)
@@ -39,8 +39,8 @@ fun createEditSpecificRemoveAmountPriceDialog(
 
         type {
             confirmation(actionButton {
-                label { error("Abbrechen") }
-                tooltip { info("Klicke, um zurück zu gelangen.") }
+                label { append(viewer.tr("shop.dialog.cancel")) }
+                tooltip { append(viewer.tr("shop.dialog.cancel-hover")) }
                 width(200)
 
                 action {
@@ -55,8 +55,8 @@ fun createEditSpecificRemoveAmountPriceDialog(
                     }
                 }
             }, actionButton {
-                label { success("Bestätigen") }
-                tooltip { info("Klicke, um die Anzahl zu bestätigen.") }
+                label { append(viewer.tr("shop.dialog.confirm")) }
+                tooltip { append(viewer.tr("shop.dialog.amount.confirm-hover")) }
                 width(200)
 
                 action {

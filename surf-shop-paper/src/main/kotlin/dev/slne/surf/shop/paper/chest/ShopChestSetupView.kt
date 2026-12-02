@@ -1,7 +1,6 @@
 package dev.slne.surf.shop.paper.chest
 
 import com.google.common.collect.ImmutableMap
-import dev.slne.surf.api.core.font.toSmallCaps
 import dev.slne.surf.api.core.messages.adventure.buildText
 import dev.slne.surf.api.paper.builder.buildItem
 import dev.slne.surf.api.paper.builder.buildLore
@@ -20,11 +19,14 @@ import dev.slne.surf.shop.core.paper.util.item
 import dev.slne.surf.shop.paper.menu.createShopView
 import dev.slne.surf.shop.paper.menu.edit.editShopView
 import dev.slne.surf.shop.paper.menu.playGeneralClickSound
-import dev.slne.surf.shop.paper.menu.shopColored
+import dev.slne.surf.shop.paper.menu.translatedTitle
 import dev.slne.surf.shop.paper.util.formatPriceNice
+import dev.slne.surf.shop.paper.util.shopText
+import dev.slne.surf.shop.paper.util.text
 import net.kyori.adventure.text.Component
 import org.bukkit.Material
 import org.bukkit.inventory.ItemStack
+import java.util.*
 
 val shopChestSetupView: AbstractSurfView = surfView("Shop Chest") {
     val chestState = initialState<StaticShopChest>("shop-chest")
@@ -36,14 +38,19 @@ val shopChestSetupView: AbstractSurfView = surfView("Shop Chest") {
 
     containerDefaults {
         blockRow(1)
-        
+
         blockRow(3)
     }
 
+    onOpen {
+        translatedTitle("shop.menu.chest-setup.title")
+    }
+
     onFirstRender {
+        val viewer = player.uniqueId
         val chest = chestState[this]
 
-        slot(2, 3, createNewShopItem()).onClick { context ->
+        slot(2, 3, createNewShopItem(viewer)).onClick { context ->
             context.playGeneralClickSound()
             context.openForPlayer(
                 createShopView::class.java,
@@ -54,7 +61,7 @@ val shopChestSetupView: AbstractSurfView = surfView("Shop Chest") {
             )
         }
 
-        slot(2, 5, selectShopItem()).onClick { context ->
+        slot(2, 5, selectShopItem(viewer)).onClick { context ->
             context.playGeneralClickSound()
             context.openForPlayer(
                 shopChestSelectShopView::class.java,
@@ -65,7 +72,7 @@ val shopChestSetupView: AbstractSurfView = surfView("Shop Chest") {
         val currentShop = chest.shopUuid?.let { ShopService.getShop(it) }
 
         if (currentShop != null) {
-            slot(2, 7, currentShopItem(currentShop)).onClick { context ->
+            slot(2, 7, currentShopItem(viewer, currentShop)).onClick { context ->
                 context.playGeneralClickSound()
                 context.openForPlayer(
                     editShopView::class.java,
@@ -73,47 +80,47 @@ val shopChestSetupView: AbstractSurfView = surfView("Shop Chest") {
                 )
             }
         } else {
-            slot(2, 7, noShopSetItem())
+            slot(2, 7, noShopSetItem(viewer))
         }
     }
 }
 
-private fun createNewShopItem() = ViewIcon(ViewIconType.PLUS, ViewIconColor.GREEN).build {
+private fun createNewShopItem(viewer: UUID) = ViewIcon(ViewIconType.PLUS, ViewIconColor.GREEN).build {
     displayName {
-        shopColored("Neuen Shop erstellen")
+        shopText(viewer, "shop.chest.create.name")
     }
 
     buildLore {
         emptyLine()
         line {
-            spacer("Erstelle einen neuen Shop und".toSmallCaps())
+            text(viewer, "shop.chest.create.lore-1")
         }
         line {
-            spacer("weise ihn dieser Kiste zu.".toSmallCaps())
+            text(viewer, "shop.chest.create.lore-2")
         }
     }
 }
 
-private fun selectShopItem() = buildItem(Material.COMPASS) {
+private fun selectShopItem(viewer: UUID) = buildItem(Material.COMPASS) {
     displayName {
-        shopColored("Bestehenden Shop auswählen")
+        shopText(viewer, "shop.chest.select.name")
     }
 
     buildLore {
         emptyLine()
         line {
-            spacer("Wähle einen deiner bestehenden".toSmallCaps())
+            text(viewer, "shop.chest.select.lore-1")
         }
         line {
-            spacer("Shops für diese Kiste aus.".toSmallCaps())
+            text(viewer, "shop.chest.select.lore-2")
         }
     }
 }
 
-private fun currentShopItem(shop: Shop) = shop.item.clone().apply {
+private fun currentShopItem(viewer: UUID, shop: Shop) = shop.item.clone().apply {
     amount = 1
     displayName {
-        shopColored("Aktueller Shop")
+        shopText(viewer, "shop.chest.current.name")
     }
 
     val oldLore = lore()?.toMutableList() ?: mutableListOf()
@@ -123,39 +130,37 @@ private fun currentShopItem(shop: Shop) = shop.item.clone().apply {
     newEntries.add(buildText {
         spacer("-")
         appendSpace()
-        shopColored("Preis: ")
-        variableValue("${formatPriceNice(shop.pricePerItem)}/Item")
+        shopText(viewer, "shop.item.price", "price" to formatPriceNice(shop.pricePerItem))
     })
     newEntries.add(buildText {
         spacer("-")
         appendSpace()
-        shopColored("Auf Lager: ")
         if (shop.storedItemCount > 0) {
-            variableValue("${shop.storedItemCount} Items")
+            shopText(viewer, "shop.item.stock", "count" to shop.storedItemCount)
         } else {
-            error("Ausverkauft")
+            shopText(viewer, "shop.item.sold-out")
         }
     })
     newEntries.add(Component.empty())
     newEntries.add(buildText {
-        spacer("Klicke, um den Shop zu bearbeiten.".toSmallCaps())
+        text(viewer, "shop.item.hint.edit")
     })
 
     lore(oldLore + newEntries)
 }
 
-private fun noShopSetItem() = ViewIcon(ViewIconType.QUESTION_MARK, ViewIconColor.YELLOW).build {
+private fun noShopSetItem(viewer: UUID) = ViewIcon(ViewIconType.QUESTION_MARK, ViewIconColor.YELLOW).build {
     displayName {
-        shopColored("Kein Shop zugewiesen")
+        shopText(viewer, "shop.chest.none.name")
     }
 
     buildLore {
         emptyLine()
         line {
-            spacer("Erstelle oder wähle einen Shop".toSmallCaps())
+            text(viewer, "shop.chest.none.lore-1")
         }
         line {
-            spacer("um ihn dieser Kiste zuzuweisen.".toSmallCaps())
+            text(viewer, "shop.chest.none.lore-2")
         }
     }
 }

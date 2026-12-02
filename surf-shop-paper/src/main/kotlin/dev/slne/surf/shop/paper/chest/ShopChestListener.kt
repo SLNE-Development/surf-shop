@@ -6,7 +6,6 @@ import com.github.shynixn.mccoroutine.folia.launch
 import com.github.shynixn.mccoroutine.folia.regionDispatcher
 import com.google.common.collect.ImmutableMap
 import dev.slne.surf.api.core.messages.adventure.playSound
-import dev.slne.surf.api.core.messages.adventure.sendText
 import dev.slne.surf.api.paper.event.cancel
 import dev.slne.surf.api.paper.inventory.framework.viewFrame
 import dev.slne.surf.shop.core.common.service.ShopService
@@ -17,6 +16,7 @@ import dev.slne.surf.shop.paper.menu.StaticShopState
 import dev.slne.surf.shop.paper.menu.buy.buyShopItemView
 import dev.slne.surf.shop.paper.permission.PermissionRegistry
 import dev.slne.surf.shop.paper.plugin
+import dev.slne.surf.shop.paper.util.sendTr
 import kotlinx.coroutines.withContext
 import org.bukkit.Material
 import org.bukkit.Sound
@@ -86,10 +86,7 @@ object ShopChestListener : Listener {
                     z = block.z
                 )
 
-                player.sendText {
-                    appendSuccessPrefix()
-                    success("Shop Chest platziert! Klicke auf die Kiste, um einen Shop zuzuweisen.")
-                }
+                player.sendTr("shop.chest.placed")
             } finally {
                 transitioningChests.remove(blockLocation)
             }
@@ -117,10 +114,7 @@ object ShopChestListener : Listener {
         event.isCancelled = true
 
         if (chest.placedBy != player.uniqueId && !player.hasPermission(PermissionRegistry.CHEST_SHOP_BREAK_BYPASS)) {
-            player.sendText {
-                appendErrorPrefix()
-                error("Du kannst diese Shop Chest nicht abbauen, da du sie nicht platziert hast.")
-            }
+            player.sendTr("shop.chest.break-not-owner")
             player.playSound(true) {
                 type(Sound.ENTITY_VILLAGER_NO)
             }
@@ -128,10 +122,7 @@ object ShopChestListener : Listener {
         }
 
         if (!player.isSneaking) {
-            player.sendText {
-                appendErrorPrefix()
-                error("Du musst schleichen (Shift + Klick), um eine Shop Chest abzubauen.")
-            }
+            player.sendTr("shop.chest.break-sneak")
             player.playSound(true) {
                 type(Sound.ENTITY_VILLAGER_NO)
             }
@@ -175,10 +166,7 @@ object ShopChestListener : Listener {
                     FancyHologramsHook.deleteHologramIfExists(chest.chestUuid)
                 }
 
-                player.sendText {
-                    appendSuccessPrefix()
-                    success("Die Shop Kiste wurde entfernt.")
-                }
+                player.sendTr("shop.chest.removed")
             } finally {
                 transitioningChests.remove(blockLocation)
             }
@@ -205,18 +193,12 @@ object ShopChestListener : Listener {
         event.isCancelled = true
 
         if (chest.placedBy != player.uniqueId && !player.hasPermission(PermissionRegistry.CHEST_SHOP_BREAK_BYPASS)) {
-            player.sendText {
-                appendErrorPrefix()
-                error("Du kannst diese Shop Chest nicht abbauen.")
-            }
+            player.sendTr("shop.chest.break-not-allowed")
             return
         }
 
         if (!player.isSneaking) {
-            player.sendText {
-                appendErrorPrefix()
-                error("Du musst schleichen (Shift + Klick), um eine Shop Chest abzubauen.")
-            }
+            player.sendTr("shop.chest.break-sneak")
             player.playSound(true) {
                 type(Sound.ENTITY_VILLAGER_NO)
             }
@@ -253,10 +235,7 @@ object ShopChestListener : Listener {
                     ImmutableMap.of("shop-chest", chest)
                 )
             } else {
-                player.sendText {
-                    appendErrorPrefix()
-                    error("Diese Shop Chest wurde noch nicht konfiguriert.")
-                }
+                player.sendTr("shop.chest.not-configured")
                 player.playSound(true) {
                     type(Sound.ENTITY_VILLAGER_NO)
                 }
@@ -266,10 +245,7 @@ object ShopChestListener : Listener {
 
         val shop = ShopService.getShop(shopUuid)
         if (shop == null) {
-            player.sendText {
-                appendErrorPrefix()
-                error("Der zugewiesene Shop existiert nicht mehr.")
-            }
+            player.sendTr("shop.chest.shop-gone")
             player.playSound(true) {
                 type(Sound.ENTITY_VILLAGER_NO)
             }

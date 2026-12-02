@@ -1,9 +1,9 @@
 package dev.slne.surf.shop.paper.deal
 
 import com.github.shynixn.mccoroutine.folia.launch
-import dev.slne.surf.api.core.messages.adventure.sendText
 import dev.slne.surf.shop.core.common.service.DealService
 import dev.slne.surf.shop.paper.plugin
+import dev.slne.surf.shop.paper.util.sendTr
 import io.papermc.paper.event.player.PlayerClientLoadedWorldEvent
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
@@ -22,16 +22,7 @@ object PendingDeliveryListener : Listener {
         plugin.launch {
             val delivered = DealService.deliverPendingPurchases(player.uniqueId)
             if (delivered > 0 && player.isOnline) {
-                player.sendText {
-                    appendSuccessPrefix()
-                    if (delivered == 1) {
-                        success("Dein Kauf wurde abgeschlossen, während du offline warst. ")
-                    } else {
-                        variableValue("$delivered Käufe")
-                        success(" wurden abgeschlossen, während du offline warst. ")
-                    }
-                    success("Du hast die Items jetzt erhalten.")
-                }
+                player.sendTr("shop.delivery.delivered", "count" to delivered)
             }
         }
     }

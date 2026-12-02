@@ -10,28 +10,29 @@ import dev.slne.surf.api.paper.dialog.type
 import dev.slne.surf.api.paper.inventory.framework.viewFrame
 import dev.slne.surf.shop.core.common.util.ShopPriceRules
 import dev.slne.surf.shop.paper.menu.createShopView
-import dev.slne.surf.shop.paper.menu.shopColored
 import dev.slne.surf.shop.paper.plugin
 import dev.slne.surf.shop.paper.util.sendInvalidPriceMessage
+import dev.slne.surf.shop.paper.util.shopColored
+import dev.slne.surf.shop.paper.util.tr
+import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
 
 @Suppress("UnstableApiUsage")
 fun createSpecificPriceDialog(
+    viewer: Player,
     itemStack: ItemStack,
     initialPrice: Double
 ) = dialog {
     base {
-        title { shopColored("Item Preis auswählen") }
+        title { append(viewer.tr("shop.dialog.price.create-title").shopColored()) }
         body {
             plainMessage {
-                info("Hier kannst du einen Preis für das Item festlegen, welches du verkaufen möchtest.")
-                appendNewline(2)
-                error("Bitte beachte, dass der Preis zwischen 0,01 und 100.000.000 CC liegen muss und höchstens 2 Nachkommastellen haben darf. Beachte außerdem, dass der Preis pro Item gilt, nicht für den gesamten Stapel.")
+                append(viewer.tr("shop.dialog.price.create-body"))
             }
 
             input {
                 text("price") {
-                    label { shopColored("Preis pro Item") }
+                    label { append(viewer.tr("shop.dialog.price.input").shopColored()) }
                     width(300)
                     initial(ShopPriceRules.formatPriceInput(initialPrice))
                     maxLength(64)
@@ -41,8 +42,8 @@ fun createSpecificPriceDialog(
 
         type {
             confirmation(actionButton {
-                label { error("Abbrechen") }
-                tooltip { info("Klicke, um zurück zu gelangen.") }
+                label { append(viewer.tr("shop.dialog.cancel")) }
+                tooltip { append(viewer.tr("shop.dialog.cancel-hover")) }
                 width(200)
 
                 action {
@@ -57,8 +58,8 @@ fun createSpecificPriceDialog(
                     }
                 }
             }, actionButton {
-                label { success("Bestätigen") }
-                tooltip { info("Klicke, um den Preis zu bestätigen.") }
+                label { append(viewer.tr("shop.dialog.confirm")) }
+                tooltip { append(viewer.tr("shop.dialog.price.confirm-hover")) }
                 width(200)
 
                 action {

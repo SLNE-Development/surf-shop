@@ -1,10 +1,7 @@
 package dev.slne.surf.shop.paper.menu.edit.storage
 
 import com.github.shynixn.mccoroutine.folia.launch
-import dev.slne.surf.api.core.font.toSmallCaps
-import dev.slne.surf.api.core.messages.adventure.buildText
 import dev.slne.surf.api.core.messages.adventure.playSound
-import dev.slne.surf.api.core.messages.adventure.sendText
 import dev.slne.surf.api.paper.builder.buildLore
 import dev.slne.surf.api.paper.builder.displayName
 import dev.slne.surf.api.paper.inventory.framework.view.*
@@ -24,17 +21,13 @@ import dev.slne.surf.shop.core.paper.util.giveItems
 import dev.slne.surf.shop.core.paper.util.item
 import dev.slne.surf.shop.core.paper.util.runOnOwningThread
 import dev.slne.surf.shop.paper.hook.AuxProtectHook
-import dev.slne.surf.shop.paper.menu.canEditShopStorageFromCurrentView
-import dev.slne.surf.shop.paper.menu.playGeneralClickSound
-import dev.slne.surf.shop.paper.menu.playNoSound
-import dev.slne.surf.shop.paper.menu.shopColored
+import dev.slne.surf.shop.paper.menu.*
 import dev.slne.surf.shop.paper.plugin
-import dev.slne.surf.shop.paper.util.MenuHeads
-import dev.slne.surf.shop.paper.util.appendBlob
-import dev.slne.surf.shop.paper.util.sendSupportError
-import net.kyori.adventure.text.format.TextDecoration
+import dev.slne.surf.shop.paper.util.*
+import net.kyori.adventure.text.Component
 import org.bukkit.Sound
 import org.bukkit.inventory.ItemStack
+import java.util.*
 import java.util.logging.Level
 
 val itemStorageInsertView: AbstractSurfView = surfView("Items einlagern") {
@@ -65,18 +58,22 @@ val itemStorageInsertView: AbstractSurfView = surfView("Items einlagern") {
         )
     }
 
+    onOpen {
+        translatedTitle("shop.menu.storage-insert.title")
+    }
+
     onFirstRender {
+        val viewer = player.uniqueId
+
         layoutSlot('S', ItemStack.empty()).onClick { context ->
             context.isCancelled = false
         }
 
         slot(1, 5).renderWith {
-            explainItem(shopState[this].storedItemCount)
+            explainItem(viewer, shopState[this].storedItemCount)
         }
 
-        layoutSlot('B', ViewIcon(ViewIconType.RELOAD, ViewIconColor.RED).build {
-            displayName { error("Zurück") }
-        }).onClick { click ->
+        layoutSlot('B', backItem(viewer)).onClick { click ->
             click.playGeneralClickSound()
             click.openForPlayer(itemStorageView::class.java, mapOf("edit-shop" to shopState[this]))
         }
@@ -88,10 +85,7 @@ val itemStorageInsertView: AbstractSurfView = surfView("Items einlagern") {
         }
 
         if (!this.player.canEditShopStorageFromCurrentView()) {
-            this.player.sendText {
-                appendErrorPrefix()
-                error("Das Lager kannst du nur am Spawn bearbeiten.")
-            }
+            this.player.sendTr("shop.edit.storage-only-at-spawn")
             this.player.playNoSound()
             return@onClick
         }
@@ -121,12 +115,7 @@ val itemStorageInsertView: AbstractSurfView = surfView("Items einlagern") {
                     }
 
                     player.runOnOwningThread(plugin) {
-                        player.sendActionBar(buildText {
-                            appendSuccessPrefix()
-                            success("Du hast ")
-                            variableValue("$amount Items")
-                            success(" eingelagert.")
-                        })
+                        player.sendActionBar(player.tr("shop.storage.insert.done-action-bar", "amount" to amount))
                         player.playSound(true) { type(Sound.ENTITY_PLAYER_LEVELUP) }
                     }
                 }
@@ -140,7 +129,7 @@ val itemStorageInsertView: AbstractSurfView = surfView("Items einlagern") {
                                 "returned. Verify the shop stock and refund the player if the deposit is missing.",
                         result.cause
                     )
-                    player.sendSupportError("Beim Einlagern ist ein Fehler aufgetreten.")
+                    player.sendTr("shop.storage.insert.support-error")
                     player.runOnOwningThread(plugin) { player.playNoSound() }
                 }
 
@@ -163,16 +152,13 @@ val itemStorageInsertView: AbstractSurfView = surfView("Items einlagern") {
                         )
                     }
 
-                    player.sendText {
-                        appendErrorPrefix()
-                        error(
-                            when (result) {
-                                StockChangeResult.Overflow -> "Das Lager dieses Shops ist voll."
-                                StockChangeResult.NotFound -> "Der Shop existiert nicht mehr."
-                                else -> "Die Items konnten nicht eingelagert werden."
-                            }
-                        )
-                    }
+                    player.sendTr(
+                        when (result) {
+                            StockChangeResult.Overflow -> "shop.storage.insert.full"
+                            StockChangeResult.NotFound -> "shop.edit.shop-gone"
+                            else -> "shop.storage.insert.failed"
+                        }
+                    )
                 }
             }
         }
@@ -181,13 +167,11 @@ val itemStorageInsertView: AbstractSurfView = surfView("Items einlagern") {
     onClose {
         val added = itemInsertedState[this]
         if (added > 0) {
-            this.player.sendText {
-                appendSuccessPrefix()
-                success("Du hast ")
-                variableValue("${added}x ")
-                translatable(shopState[this@onClose].item.type.translationKey())
-                success(" eingelagert.")
-            }
+            this.player.sendTr(
+                "shop.storage.insert.done",
+                "amount" to "${added}x",
+                "item" to Component.translatable(shopState[this@onClose].item.type.translationKey())
+            )
 
             this.player.playSound(true) {
                 type(Sound.ENTITY_VILLAGER_YES)
@@ -196,32 +180,30 @@ val itemStorageInsertView: AbstractSurfView = surfView("Items einlagern") {
     }
 }
 
-private fun explainItem(amount: Int) = MenuHeads.QUESTION.clone().apply {
+private fun explainItem(viewer: UUID, amount: Int) = MenuHeads.QUESTION.clone().apply {
     displayName {
-        shopColored("Erklärung".toSmallCaps(), TextDecoration.BOLD)
+        shopText(viewer, "shop.menu.explanation")
     }
 
     buildLore {
         emptyLine()
         line {
             appendBlob()
-            shopColored("Klicke auf ein Item, um es einzulagern.")
+            shopText(viewer, "shop.storage.insert.explain-1")
         }
         line {
             appendBlob()
-            shopColored("Das ausgewählte Item wird sofort in deinen Shop eingelagert")
+            shopText(viewer, "shop.storage.insert.explain-2")
         }
         line {
             appendSpace()
             appendSpace()
             appendSpace()
-            shopColored("und steht zum Verkauf bereit.")
+            shopText(viewer, "shop.storage.insert.explain-3")
         }
         emptyLine()
         line {
-            spacer("Derzeit sind ")
-            variableValue("$amount Items")
-            spacer(" im Lager.")
+            text(viewer, "shop.storage.current-stock", "count" to amount)
         }
     }
 }

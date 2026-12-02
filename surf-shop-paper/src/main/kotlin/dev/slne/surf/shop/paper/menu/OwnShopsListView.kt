@@ -2,8 +2,6 @@ package dev.slne.surf.shop.paper.menu
 
 import com.github.shynixn.mccoroutine.folia.scope
 import com.google.common.collect.ImmutableMap
-import dev.slne.surf.api.core.font.toSmallCaps
-import dev.slne.surf.api.core.messages.adventure.sendText
 import dev.slne.surf.api.core.util.mutableObject2ObjectMapOf
 import dev.slne.surf.api.core.util.mutableObjectSetOf
 import dev.slne.surf.api.paper.builder.buildItem
@@ -31,8 +29,10 @@ import dev.slne.surf.shop.paper.menu.deal.doneDealsView
 import dev.slne.surf.shop.paper.menu.delete.deleteShopView
 import dev.slne.surf.shop.paper.menu.edit.editShopView
 import dev.slne.surf.shop.paper.plugin
-import dev.slne.surf.shop.paper.util.appendBlob
 import dev.slne.surf.shop.paper.util.searchInputCache
+import dev.slne.surf.shop.paper.util.sendTr
+import dev.slne.surf.shop.paper.util.shopText
+import dev.slne.surf.shop.paper.util.text
 import kotlinx.coroutines.future.future
 import me.devnatan.inventoryframework.context.Context
 import net.kyori.adventure.text.format.TextDecoration
@@ -78,10 +78,7 @@ val ownShopsListView: AbstractSurfView = paginatedSurfView("Deine Shops") {
                             )
                         )
                     } else {
-                        context.player.sendText {
-                            appendErrorPrefix()
-                            error("Du kannst unterwegs nichts kaufen! Bitte begib dich zum Spawn.")
-                        }
+                        context.player.sendTr("shop.list.buy-not-at-spawn")
                     }
                     return@onClick
                 }
@@ -119,6 +116,10 @@ val ownShopsListView: AbstractSurfView = paginatedSurfView("Deine Shops") {
 
     layoutTarget('R')
 
+    onOpen {
+        translatedTitle("shop.menu.own.title")
+    }
+
     onInit {
         layout(
             "ORRRRRRRO",
@@ -134,7 +135,7 @@ val ownShopsListView: AbstractSurfView = paginatedSurfView("Deine Shops") {
 
         slot(5, 9)
             .updateOnClick()
-            .renderWith { sortItem(selectedSort[this]) }
+            .renderWith { sortItem(player.uniqueId, selectedSort[this]) }
             .onClick { context ->
                 context.playGeneralClickSound()
 
@@ -147,16 +148,16 @@ val ownShopsListView: AbstractSurfView = paginatedSurfView("Deine Shops") {
                 plugin.setSorting(context.player.uniqueId, selectedSort[this])
                 openForPlayer(ownShopsListView::class.java)
             }
-        slot(5, 1, backItem).onClick { context ->
+        slot(5, 1, backItem(player.uniqueId)).onClick { context ->
             context.playGeneralClickSound()
             context.openForPlayer(shopListView::class.java)
             OwnShopState.setInOwn(context.player.uniqueId, false)
         }
-        slot(5, 2, doneDealsItem).onClick { click ->
+        slot(5, 2, doneDealsItem(player.uniqueId)).onClick { click ->
             click.playGeneralClickSound()
             click.openForPlayer(doneDealsView::class.java)
         }
-        slot(5, 8, searchItem(this.player.uniqueId)).onClick { context ->
+        slot(5, 8, searchItem(this.player.uniqueId, searchInputCache[this.player.uniqueId])).onClick { context ->
             context.playGeneralClickSound()
 
             if (context.isShiftClick) {
@@ -168,6 +169,7 @@ val ownShopsListView: AbstractSurfView = paginatedSurfView("Deine Shops") {
             context.player.closeInventory()
             context.player.showDialog(
                 searchShopItemDialog(
+                    context.player,
                     searchInputCache.getOrDefault(
                         context.player.uniqueId,
                         ""
@@ -178,165 +180,9 @@ val ownShopsListView: AbstractSurfView = paginatedSurfView("Deine Shops") {
     }
 }
 
-private fun searchItem(playerUuid: UUID) =
-    ViewIcon(ViewIconType.SEARCH, ViewIconColor.YELLOW).build {
-        displayName {
-            shopColored("Suchen")
-        }
-
-        buildLore {
-            emptyLine()
-
-            if (searchInputCache.containsKey(playerUuid)) {
-                line {
-                    appendBlob()
-                    spacer("Aktueller Suchbegriff: ".toSmallCaps())
-                    variableValue(searchInputCache[playerUuid] ?: "#null")
-                }
-
-                emptyLine()
-            }
-
-            line {
-                appendBlob()
-                spacer("Nutze ".toSmallCaps())
-                white("@Name".toSmallCaps())
-                spacer(" für Verkäufersuche".toSmallCaps())
-            }
-
-            line {
-                appendBlob()
-                white("SHIFT".toSmallCaps())
-                spacer(" zum resetten".toSmallCaps())
-            }
-        }
-    }
-
-private fun sortItem(state: ShopSortingType) =
-    ViewIcon(ViewIconType.COG, ViewIconColor.YELLOW).build {
-        displayName {
-            shopColored("Sortieren")
-        }
-
-        buildLore {
-            emptyLine()
-            line { shopColored("Sortierung".toSmallCaps(), TextDecoration.BOLD) }
-
-            line {
-                if (state == ShopSortingType.ITEM_NAME) {
-                    appendSpace()
-                    spacer("-")
-                    appendSpace()
-                    shopColored("Itemname")
-                } else {
-                    spacer("-")
-                    appendSpace()
-                    white("Itemname")
-                }
-            }
-
-            line {
-                if (state == ShopSortingType.PRICE_ASC) {
-                    appendSpace()
-                    spacer("-")
-                    appendSpace()
-                    shopColored("Preis aufsteigend")
-                } else {
-                    spacer("-")
-                    appendSpace()
-                    white("Preis aufsteigend")
-                }
-            }
-
-            line {
-                if (state == ShopSortingType.PRICE_DESC) {
-                    appendSpace()
-                    spacer("-")
-                    appendSpace()
-                    shopColored("Preis absteigend")
-                } else {
-                    spacer("-")
-                    appendSpace()
-                    white("Preis absteigend")
-                }
-            }
-
-            line {
-                if (state == ShopSortingType.TIME_ASC) {
-                    appendSpace()
-                    spacer("-")
-                    appendSpace()
-                    shopColored("Zeit aufsteigend")
-                } else {
-                    spacer("-")
-                    appendSpace()
-                    white("Zeit aufsteigend")
-                }
-            }
-
-            line {
-                if (state == ShopSortingType.TIME_DESC) {
-                    appendSpace()
-                    spacer("-")
-                    appendSpace()
-                    shopColored("Zeit absteigend")
-                } else {
-                    spacer("-")
-                    appendSpace()
-                    white("Zeit absteigend")
-                }
-            }
-
-            line {
-                if (state == ShopSortingType.MOST_STORED) {
-                    appendSpace()
-                    spacer("-")
-                    appendSpace()
-                    shopColored("Meiste gelagerte Items")
-                } else {
-                    spacer("-")
-                    appendSpace()
-                    white("Meiste gelagerte Items")
-                }
-            }
-
-            line {
-                if (state == ShopSortingType.MOST_DEALS) {
-                    appendSpace()
-                    spacer("-")
-                    appendSpace()
-                    shopColored("Meiste Verkäufe")
-                } else {
-                    spacer("-")
-                    appendSpace()
-                    white("Meiste Verkäufe")
-                }
-            }
-
-            line {
-                if (state == ShopSortingType.SELLER_NAME) {
-                    appendSpace()
-                    spacer("-")
-                    appendSpace()
-                    shopColored("Verkäufer")
-                } else {
-                    spacer("-")
-                    appendSpace()
-                    white("Verkäufer")
-                }
-            }
-        }
-    }
-
-private val backItem = ViewIcon(ViewIconType.RELOAD, ViewIconColor.RED).build {
+private fun doneDealsItem(viewer: UUID) = buildItem(Material.CHEST) {
     displayName {
-        error("Zurück")
-    }
-}
-
-private val doneDealsItem = buildItem(Material.CHEST) {
-    displayName {
-        shopColored("Abgeschlossene Deals")
+        shopText(viewer, "shop.own.done-deals.name")
     }
 }
 

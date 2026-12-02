@@ -1,9 +1,7 @@
 package dev.slne.surf.shop.paper.menu.select
 
 import com.google.common.collect.ImmutableMap
-import dev.slne.surf.api.core.font.toSmallCaps
 import dev.slne.surf.api.core.messages.adventure.playSound
-import dev.slne.surf.api.core.messages.adventure.sendText
 import dev.slne.surf.api.paper.builder.buildLore
 import dev.slne.surf.api.paper.builder.displayName
 import dev.slne.surf.api.paper.inventory.framework.view.*
@@ -15,11 +13,14 @@ import dev.slne.surf.api.paper.inventory.framework.view.state.initialState
 import dev.slne.surf.shop.core.paper.util.isAllowedToSell
 import dev.slne.surf.shop.paper.menu.createShopView
 import dev.slne.surf.shop.paper.menu.playGeneralClickSound
-import dev.slne.surf.shop.paper.menu.shopColored
+import dev.slne.surf.shop.paper.menu.translatedTitle
 import dev.slne.surf.shop.paper.util.MenuHeads
-import net.kyori.adventure.text.format.TextDecoration
+import dev.slne.surf.shop.paper.util.sendTr
+import dev.slne.surf.shop.paper.util.shopText
+import dev.slne.surf.shop.paper.util.text
 import org.bukkit.Sound
 import org.bukkit.inventory.ItemStack
+import java.util.*
 
 val playerInventorySelectItemView: AbstractSurfView = paginatedSurfView("Item w√§hlen") {
     val priceState = initialState<Double>("create-price")
@@ -44,10 +45,7 @@ val playerInventorySelectItemView: AbstractSurfView = paginatedSurfView("Item w√
                         type(Sound.BLOCK_NOTE_BLOCK_BASS)
                         pitch(2f)
                     }
-                    context.player.sendText {
-                        appendErrorPrefix()
-                        error("Dieses Item kann nicht verkauft werden.")
-                    }
+                    context.player.sendTr("shop.select.not-sellable")
                     return@onClick
                 }
 
@@ -77,9 +75,15 @@ val playerInventorySelectItemView: AbstractSurfView = paginatedSurfView("Item w√
         blockRow(1)
     }
 
+    onOpen {
+        translatedTitle("shop.menu.select.title")
+    }
+
     onFirstRender {
-        slot(1, 5, explainItem)
-        slot(5, 1, backItem).onClick { context ->
+        val viewer = player.uniqueId
+
+        slot(1, 5, explainItem(viewer))
+        slot(5, 1, cancelItem(viewer)).onClick { context ->
             context.playGeneralClickSound()
             context.openForPlayer(
                 createShopView::class.java, ImmutableMap.of(
@@ -91,15 +95,15 @@ val playerInventorySelectItemView: AbstractSurfView = paginatedSurfView("Item w√
     }
 }
 
-private val backItem = MenuHeads.CROSS.clone().apply {
+private fun cancelItem(viewer: UUID) = MenuHeads.CROSS.clone().apply {
     displayName {
-        error("Abbrechen")
+        text(viewer, "shop.menu.cancel")
     }
 }
 
-private val explainItem = MenuHeads.QUESTION.clone().apply {
+private fun explainItem(viewer: UUID) = MenuHeads.QUESTION.clone().apply {
     displayName {
-        shopColored("Erkl√§rung".toSmallCaps(), TextDecoration.BOLD)
+        shopText(viewer, "shop.menu.explanation")
     }
 
     buildLore {
@@ -107,18 +111,18 @@ private val explainItem = MenuHeads.QUESTION.clone().apply {
         line {
             spacer("-")
             appendSpace()
-            shopColored("Klicke auf ein Item, um es auszuw√§hlen.")
+            shopText(viewer, "shop.select.explain-1")
         }
         line {
             spacer("-")
             appendSpace()
-            shopColored("Nach der Auswahl kommst du in das Vorschau-Men√º,")
+            shopText(viewer, "shop.select.explain-2")
         }
         line {
             appendSpace()
             appendSpace()
             appendSpace()
-            shopColored("in dem du deinen Shop erstellen kannst.")
+            shopText(viewer, "shop.select.explain-3")
         }
     }
 }

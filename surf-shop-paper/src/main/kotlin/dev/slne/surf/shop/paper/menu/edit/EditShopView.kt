@@ -2,10 +2,8 @@ package dev.slne.surf.shop.paper.menu.edit
 
 import com.github.shynixn.mccoroutine.folia.launch
 import com.google.common.collect.ImmutableMap
-import dev.slne.surf.api.core.font.toSmallCaps
 import dev.slne.surf.api.core.messages.Colors
 import dev.slne.surf.api.core.messages.adventure.playSound
-import dev.slne.surf.api.core.messages.adventure.sendText
 import dev.slne.surf.api.paper.builder.buildItem
 import dev.slne.surf.api.paper.builder.buildLore
 import dev.slne.surf.api.paper.builder.displayName
@@ -23,20 +21,17 @@ import dev.slne.surf.shop.core.common.util.logger
 import dev.slne.surf.shop.core.paper.util.item
 import dev.slne.surf.shop.core.paper.util.runOnOwningThread
 import dev.slne.surf.api.paper.inventory.framework.view.state.initialState
-import dev.slne.surf.api.paper.inventory.framework.view.state.set
 import dev.slne.surf.api.paper.inventory.framework.view.state.get
 import dev.slne.surf.shop.paper.chest.shopChestSetupView
 import dev.slne.surf.shop.paper.menu.*
 import dev.slne.surf.shop.paper.menu.edit.storage.itemStorageView
 import dev.slne.surf.shop.paper.plugin
-import dev.slne.surf.shop.paper.util.appendBlob
-import dev.slne.surf.shop.paper.util.formatPriceNice
-import dev.slne.surf.shop.paper.util.sendInvalidPriceMessage
-import dev.slne.surf.shop.paper.util.sendSupportError
+import dev.slne.surf.shop.paper.util.*
 import net.kyori.adventure.text.Component
 import org.bukkit.Material
 import org.bukkit.Sound
 import org.bukkit.entity.Player
+import java.util.*
 import java.util.logging.Level
 
 val editShopView: AbstractSurfView = surfView("Shop bearbeiten") {
@@ -56,24 +51,25 @@ val editShopView: AbstractSurfView = surfView("Shop bearbeiten") {
         layout("    I    ", "         ", "  P F C  ", "         ", "B        ")
     }
 
+    onOpen {
+        translatedTitle("shop.menu.edit.title")
+    }
+
     onFirstRender {
+        val viewer = player.uniqueId
         val canEditStorage = this.player.canEditShopStorageFromCurrentView()
 
-        layoutSlot('P', pricePerItemItem.clone().apply {
+        layoutSlot('P', pricePerItemItem(viewer).apply {
             if (shopState.get(this@onFirstRender).pricePerItem > 0) {
                 buildLore {
                     emptyLine()
                     line {
                         spacer("-")
                         appendSpace()
-                        shopColored(
-                            "Aktueller Preis Pro Item: ${
-                                formatPriceNice(
-                                    shopState.get(
-                                        this@onFirstRender
-                                    ).pricePerItem
-                                )
-                            }"
+                        shopText(
+                            viewer,
+                            "shop.create.current-price",
+                            "price" to formatPriceNice(shopState.get(this@onFirstRender).pricePerItem)
                         )
                     }
                 }
@@ -83,10 +79,7 @@ val editShopView: AbstractSurfView = surfView("Shop bearbeiten") {
 
             val shop = shopState.get(this@onFirstRender)
             if (!context.player.canEditShopPrice(shop)) {
-                context.player.sendText {
-                    appendErrorPrefix()
-                    error("Du kannst den Preis dieses Shops nicht bearbeiten.")
-                }
+                context.player.sendTr("shop.edit.price-not-allowed")
                 context.player.playNoSound()
                 return@onClick
             }
@@ -106,17 +99,13 @@ val editShopView: AbstractSurfView = surfView("Shop bearbeiten") {
 
         layoutSlot(
             'F',
-            if (canEditStorage) storageItem(shopState.get(this@onFirstRender).storedItemCount) else lockedStorageItem(
-                shopState.get(this@onFirstRender).storedItemCount
-            )
+            if (canEditStorage) storageItem(viewer, shopState.get(this@onFirstRender).storedItemCount)
+            else lockedStorageItem(viewer, shopState.get(this@onFirstRender).storedItemCount)
         )
             .onClick { context ->
                 context.playGeneralClickSound()
                 if (!context.player.canEditShopStorageFromCurrentView()) {
-                    context.player.sendText {
-                        appendErrorPrefix()
-                        error("Das Lager kannst du nur am Spawn bearbeiten.")
-                    }
+                    context.player.sendTr("shop.edit.storage-only-at-spawn")
                     context.player.playNoSound()
                     return@onClick
                 }
@@ -129,17 +118,14 @@ val editShopView: AbstractSurfView = surfView("Shop bearbeiten") {
                 )
             }
 
-        layoutSlot('C', saveItem(shopState[this@onFirstRender])).onClick { context ->
+        layoutSlot('C', saveItem(viewer, shopState[this@onFirstRender])).onClick { context ->
             context.playGeneralClickSound()
 
             val shop = shopState.get(context)
             val price = shop.pricePerItem
 
             if (!context.player.canEditShopPrice(shop)) {
-                context.player.sendText {
-                    appendErrorPrefix()
-                    error("Du kannst diesen Shop nicht bearbeiten.")
-                }
+                context.player.sendTr("shop.edit.not-allowed")
                 context.player.playNoSound()
                 return@onClick
             }
@@ -158,10 +144,7 @@ val editShopView: AbstractSurfView = surfView("Shop bearbeiten") {
                 // Only the price is taken from this view; stock stays whatever is current.
                 when (val result = ShopService.updatePrice(shop.shopUuid, price)) {
                     is PriceUpdateResult.Updated -> {
-                        player.sendText {
-                            appendSuccessPrefix()
-                            success("Der Shop wurde aktualisiert!")
-                        }
+                        player.sendTr("shop.edit.updated")
                         player.runOnOwningThread(plugin) {
                             player.playSound(true) { type(Sound.ENTITY_PLAYER_LEVELUP) }
                             player.returnToShopOverview()
@@ -169,19 +152,13 @@ val editShopView: AbstractSurfView = surfView("Shop bearbeiten") {
                     }
 
                     PriceUpdateResult.NotFound -> {
-                        player.sendText {
-                            appendErrorPrefix()
-                            error("Der Shop existiert nicht mehr.")
-                        }
+                        player.sendTr("shop.edit.shop-gone")
                         player.runOnOwningThread(plugin) { player.playNoSound() }
                     }
 
                     is PriceUpdateResult.Rejected -> {
                         logger.warning("Price update of shop ${shop.shopUuid} to $price was rejected: ${result.reason}")
-                        player.sendText {
-                            appendErrorPrefix()
-                            error("Der Preis konnte nicht gespeichert werden.")
-                        }
+                        player.sendTr("shop.edit.price-not-saved")
                         player.runOnOwningThread(plugin) { player.playNoSound() }
                     }
 
@@ -192,13 +169,13 @@ val editShopView: AbstractSurfView = surfView("Shop bearbeiten") {
                                     "quarantined until shops are reloaded.",
                             result.cause
                         )
-                        player.sendSupportError("Beim Speichern des Preises ist ein Fehler aufgetreten.")
+                        player.sendTr("shop.edit.price-save-error")
                         player.runOnOwningThread(plugin) { player.playNoSound() }
                     }
                 }
             }
         }
-        layoutSlot('B', backItem).onClick { context ->
+        layoutSlot('B', cancelItem(viewer)).onClick { context ->
             context.playGeneralClickSound()
             context.player.returnToShopOverview()
         }
@@ -219,9 +196,9 @@ private fun Player.returnToShopOverview() {
     }
 }
 
-private fun saveItem(shop: Shop) = ViewIcon(ViewIconType.CHECK, ViewIconColor.GREEN).build {
+private fun saveItem(viewer: UUID, shop: Shop) = ViewIcon(ViewIconType.CHECK, ViewIconColor.GREEN).build {
     displayName {
-        success("Speichern")
+        text(viewer, "shop.edit.save.name")
     }
 
     buildLore {
@@ -229,78 +206,67 @@ private fun saveItem(shop: Shop) = ViewIcon(ViewIconType.CHECK, ViewIconColor.GR
         line {
             spacer("-")
             appendSpace()
-            shopColored("Item: ")
-            append(
-                Component.translatable(shop.item.type.translationKey())
-                    .color(Colors.VARIABLE_VALUE)
+            shopText(
+                viewer,
+                "shop.create.item",
+                "item" to Component.translatable(shop.item.type.translationKey()).color(Colors.VARIABLE_VALUE)
             )
         }
 
         line {
             spacer("-")
             appendSpace()
-            shopColored("Preis pro Item: ")
             if (shop.pricePerItem <= 0) {
-                variableValue("Kein Preis festgelegt")
+                shopText(viewer, "shop.create.price-none")
             } else {
-                variableValue(formatPriceNice(shop.pricePerItem))
+                shopText(viewer, "shop.create.price", "price" to formatPriceNice(shop.pricePerItem))
             }
         }
     }
 }
 
-private val backItem = ViewIcon(ViewIconType.RELOAD, ViewIconColor.RED).build {
+private fun cancelItem(viewer: UUID) = ViewIcon(ViewIconType.RELOAD, ViewIconColor.RED).build {
     displayName {
-        error("Abbrechen")
+        text(viewer, "shop.menu.cancel")
     }
 }
 
-private fun storageItem(amount: Int) = buildItem(Material.CHEST) {
+private fun storageItem(viewer: UUID, amount: Int) = buildItem(Material.CHEST) {
     displayName {
-        shopColored("Item Lager")
+        shopText(viewer, "shop.edit.storage.name")
     }
 
     buildLore {
         emptyLine()
         line {
-            shopColored("Auf Lager: ")
-
             if (amount <= 0) {
-                error("Ausverkauft")
+                shopText(viewer, "shop.item.sold-out")
             } else {
-                variableValue("$amount Items")
+                shopText(viewer, "shop.item.stock", "count" to amount)
             }
         }
     }
 }
 
-private fun lockedStorageItem(amount: Int) = buildItem(Material.BARRIER) {
+private fun lockedStorageItem(viewer: UUID, amount: Int) = buildItem(Material.BARRIER) {
     displayName {
-        shopColored("Item Lager")
+        shopText(viewer, "shop.edit.storage.name")
     }
 
     buildLore {
         emptyLine()
         line {
-            shopColored("Auf Lager: ")
-
             if (amount <= 0) {
-                error("Ausverkauft")
+                shopText(viewer, "shop.item.sold-out")
             } else {
-                variableValue("$amount Items")
+                shopText(viewer, "shop.item.stock", "count" to amount)
             }
         }
 
         emptyLine()
         line {
             appendBlob()
-            spacer("Das Lager kannst du nur am Spawn bearbeiten.".toSmallCaps())
+            text(viewer, "shop.edit.storage.locked-hint")
         }
-    }
-}
-
-private val pricePerItemItem = ViewIcon(ViewIconType.BELL, ViewIconColor.YELLOW).build {
-    displayName {
-        shopColored("Preis pro Item festlegen")
     }
 }

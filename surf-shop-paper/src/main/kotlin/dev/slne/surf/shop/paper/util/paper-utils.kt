@@ -1,7 +1,6 @@
 package dev.slne.surf.shop.paper.util
 
 import dev.slne.surf.api.core.messages.Colors
-import dev.slne.surf.api.core.messages.adventure.sendText
 import dev.slne.surf.api.core.messages.builder.SurfComponentBuilder
 import dev.slne.surf.api.core.util.mutableObject2ObjectMapOf
 import dev.slne.surf.shop.api.shopchest.StaticShopChest
@@ -29,24 +28,11 @@ fun formatPriceNice(price: Double): String = castCoinFormat.format(price)
 
 fun formatPriceNice(price: BigDecimal): String = castCoinFormat.format(price)
 
-/** Error message for failures with an unknown outcome that support has to check. */
-fun Player.sendSupportError(problem: String) = sendText {
-    appendErrorPrefix()
-    error("$problem Bitte melde dich beim Support.")
-}
-
-fun Player.sendInvalidPriceMessage() = sendText {
-    appendErrorPrefix()
-    error("Der angegebene Preis kann nicht angewendet werden. Er muss zwischen")
-    appendSpace()
-    variableValue(formatPriceNice(ShopPriceRules.MIN_PRICE))
-    appendSpace()
-    error("und")
-    appendSpace()
-    variableValue(formatPriceNice(ShopPriceRules.MAX_PRICE))
-    appendSpace()
-    error("liegen und darf höchstens 2 Nachkommastellen haben.")
-}
+fun Player.sendInvalidPriceMessage() = sendTr(
+    "shop.price.invalid",
+    "min" to formatPriceNice(ShopPriceRules.MIN_PRICE),
+    "max" to formatPriceNice(ShopPriceRules.MAX_PRICE)
+)
 
 val castCoinFormat = DecimalFormat("#,##0.## ¤", DecimalFormatSymbols(Locale.GERMANY).apply {
     decimalSeparator = ','

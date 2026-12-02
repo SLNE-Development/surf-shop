@@ -1,7 +1,7 @@
 package dev.slne.surf.shop.paper.command
 
 import dev.jorel.commandapi.kotlindsl.*
-import dev.slne.surf.api.core.messages.adventure.sendText
+import dev.slne.surf.core.api.i18n.SurfTranslationsApi
 import dev.slne.surf.api.paper.command.executors.anyExecutorSuspend
 import dev.slne.surf.api.paper.inventory.framework.viewFrame
 import dev.slne.surf.shop.api.shop.Shop
@@ -40,10 +40,7 @@ fun shopCommand() = commandTree("shop") {
                 DealService.fetchDeals()
                 StaticShopChestService.fetchChests()
 
-                sender.sendText {
-                    appendSuccessPrefix()
-                    success("Die Caches wurden geleert und alle Daten wurden neu geladen.")
-                }
+                SurfTranslationsApi.sendTranslated(sender, "shop.admin.cache-reloaded")
             }
         }
 
@@ -52,10 +49,7 @@ fun shopCommand() = commandTree("shop") {
                 searchInputCache.clear()
                 plugin.sorts.clear()
 
-                sender.sendText {
-                    appendSuccessPrefix()
-                    success("Der Player-Daten-Cache wurde geleert.")
-                }
+                SurfTranslationsApi.sendTranslated(sender, "shop.admin.player-cache-cleared")
             }
         }
 
@@ -65,14 +59,11 @@ fun shopCommand() = commandTree("shop") {
                     val shop: Shop by args
                     val success = ShopService.deleteShop(shop)
 
-                    sender.sendText {
-                        appendSuccessPrefix()
-                        if (success) {
-                            success("Der Shop von ${shop.sellerName} wurde erfolgreich gelöscht.")
-                        } else {
-                            error("Der Shop von ${shop.sellerName} konnte nicht gelöscht werden.")
-                        }
-                    }
+                    SurfTranslationsApi.sendTranslated(
+                        sender,
+                        if (success) "shop.admin.force-delete-success" else "shop.admin.force-delete-failed",
+                        "seller" to shop.sellerName
+                    )
                 }
             }
         }

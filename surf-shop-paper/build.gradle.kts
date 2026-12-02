@@ -24,7 +24,19 @@ surfPaperPluginApi {
 dependencies {
     api(projects.surfShopCore.surfShopCorePaper)
 
+    compileOnly(libs.surf.core.api.common)
     compileOnly(files("libs/auxprotect-paper-1.3.4-pre6-all.jar"))
     compileOnly("dev.slne.surf.npc:surf-npc-api:+")
     compileOnly("de.oliver:FancyHolograms:2.9.1")
+
+    testImplementation(kotlin("test"))
+    testImplementation(libs.surf.core.i18n)
+}
+
+sourceSets.test {
+    runtimeClasspath += sourceSets.main.get().compileClasspath
+}
+
+tasks.test {
+    useJUnitPlatform()
 }

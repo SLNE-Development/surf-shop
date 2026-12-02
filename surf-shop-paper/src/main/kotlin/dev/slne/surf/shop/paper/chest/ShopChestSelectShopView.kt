@@ -4,7 +4,6 @@ import com.github.shynixn.mccoroutine.folia.entityDispatcher
 import com.github.shynixn.mccoroutine.folia.launch
 import com.google.common.collect.ImmutableMap
 import dev.slne.surf.api.core.messages.adventure.playSound
-import dev.slne.surf.api.core.messages.adventure.sendText
 import dev.slne.surf.api.paper.builder.displayName
 import dev.slne.surf.api.paper.inventory.framework.view.icon.ViewIcon
 import dev.slne.surf.api.paper.inventory.framework.view.icon.ViewIconColor
@@ -24,10 +23,14 @@ import dev.slne.surf.shop.core.common.service.ShopService
 import dev.slne.surf.shop.core.common.service.StaticShopChestService
 import dev.slne.surf.shop.core.paper.util.item
 import dev.slne.surf.shop.paper.hook.FancyHologramsHook
+import dev.slne.surf.api.paper.inventory.framework.view.onOpen
+import dev.slne.surf.shop.paper.menu.backItem
 import dev.slne.surf.shop.paper.menu.createShopItem
 import dev.slne.surf.shop.paper.menu.playGeneralClickSound
+import dev.slne.surf.shop.paper.menu.translatedTitle
 import dev.slne.surf.shop.paper.plugin
 import dev.slne.surf.shop.paper.util.location
+import dev.slne.surf.shop.paper.util.sendTr
 import kotlinx.coroutines.withContext
 import org.bukkit.Sound
 import java.util.concurrent.CompletableFuture
@@ -71,10 +74,7 @@ val shopChestSelectShopView: AbstractPaginatedSurfView = paginatedSurfView("Shop
                     val updated = StaticShopChestService.updateChestShop(chest.chestUuid, shop.shopUuid)
 
                     if (updated == null) {
-                        context.player.sendText {
-                            appendErrorPrefix()
-                            error("Es gab einen Fehler beim Zuweisen des Shops zu dieser Kiste!")
-                        }
+                        context.player.sendTr("shop.chest.assign-failed")
                         context.player.playSound(true) {
                             type(Sound.ENTITY_VILLAGER_NO)
                         }
@@ -91,10 +91,7 @@ val shopChestSelectShopView: AbstractPaginatedSurfView = paginatedSurfView("Shop
                         }
                     }
 
-                    context.player.sendText {
-                        appendSuccessPrefix()
-                        success("Shop wurde dieser Kiste zugewiesen!")
-                    }
+                    context.player.sendTr("shop.chest.assigned")
                     context.player.playSound(true) {
                         type(Sound.ENTITY_PLAYER_LEVELUP)
                     }
@@ -109,10 +106,12 @@ val shopChestSelectShopView: AbstractPaginatedSurfView = paginatedSurfView("Shop
         }
     }
 
+    onOpen {
+        translatedTitle("shop.menu.chest-select.title")
+    }
+
     onFirstRender {
-        slot(5, 1, ViewIcon(ViewIconType.RELOAD, ViewIconColor.RED).build {
-            displayName { error("Zurück") }
-        }).onClick { context ->
+        slot(5, 1, backItem(player.uniqueId)).onClick { context ->
             context.playGeneralClickSound()
             context.openForPlayer(
                 shopChestSetupView::class.java,
