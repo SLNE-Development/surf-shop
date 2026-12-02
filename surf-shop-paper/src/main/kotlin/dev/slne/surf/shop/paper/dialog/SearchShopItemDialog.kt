@@ -30,8 +30,8 @@ fun searchShopItemDialog(initial: String) = searchDialog(
             viewFrame.open(shopListView::class.java, player)
         }
     },
-    onClose = { player, query ->
-        searchInputCache[player.uniqueId] = query
+    onClose = { player, _ ->
+        // Cancel keeps the previous search; the typed query is discarded.
         if (OwnShopState.isInOwn(player.uniqueId)) {
             viewFrame.open(ownShopsListView::class.java, player)
         } else {
