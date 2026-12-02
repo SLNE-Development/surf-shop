@@ -4,6 +4,14 @@ import com.github.shynixn.mccoroutine.folia.SuspendingJavaPlugin
 import com.github.shynixn.mccoroutine.folia.launch
 import com.google.auto.service.AutoService
 import dev.slne.surf.api.core.util.objectSetOf
+import dev.slne.surf.core.api.player.SurfPlayer
+import dev.slne.surf.core.api.transaction.PendingTransactionResult
+import dev.slne.surf.core.api.transaction.SurfTransactionApi
+import dev.slne.surf.core.api.transaction.TransactionResult
+import dev.slne.surf.core.api.transaction.data.TransactionData
+import dev.slne.surf.core.api.transaction.transactional.PendingExecutionDecision
+import dev.slne.surf.core.api.transaction.transactional.PendingExecutionResult
+import dev.slne.surf.core.api.transaction.transactional.PendingRollbackPolicy
 import dev.slne.surf.shop.api.deal.Deal
 import dev.slne.surf.shop.api.shop.Shop
 import dev.slne.surf.shop.core.common.rabbit.packet.request.deal.BuyRequestPacket
@@ -21,14 +29,6 @@ import dev.slne.surf.shop.core.paper.event.ShopPurchaseEvent
 import dev.slne.surf.shop.core.paper.util.giveItems
 import dev.slne.surf.shop.core.paper.util.item
 import dev.slne.surf.shop.core.paper.util.runOnOwningThread
-import dev.slne.surf.transaction.api.currency.Currency
-import dev.slne.surf.transaction.api.transaction.PendingTransactionResult
-import dev.slne.surf.transaction.api.transaction.TransactionResult
-import dev.slne.surf.transaction.api.transaction.data.TransactionData
-import dev.slne.surf.transaction.api.transactional.PendingExecutionDecision
-import dev.slne.surf.transaction.api.transactional.PendingExecutionResult
-import dev.slne.surf.transaction.api.transactional.PendingRollbackPolicy
-import dev.slne.surf.transaction.api.user.TransactionUser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
@@ -163,10 +163,10 @@ class DealServiceImpl : DealService, Services.Fallback {
         }
 
         val result = try {
-            TransactionUser[player.uniqueId].withPendingTransferDecision(
+            SurfPlayer(player.uniqueId).withPendingTransferDecision(
                 amount = total,
-                currency = Currency.default(),
-                receiver = TransactionUser[shop.seller].getDefaultAccount(),
+                currency = SurfTransactionApi.defaultCurrency,
+                receiver = SurfPlayer(shop.seller).defaultAccount(),
                 additionalSenderData = objectSetOf(
                     TransactionData.of("reason", "bought item"),
                     TransactionData.of(
@@ -473,9 +473,9 @@ class DealServiceImpl : DealService, Services.Fallback {
         val ratePercent = ShopPriceRules.TAX_RATE.movePointRight(2).stripTrailingZeros().toPlainString()
 
         try {
-            val result = TransactionUser[seller].withdraw(
+            val result = SurfPlayer(seller).withdraw(
                 tax,
-                Currency.default(),
+                SurfTransactionApi.defaultCurrency,
                 false,
                 TransactionData.of("reason", "shop-tax ($ratePercent%)")
             )

@@ -10,7 +10,7 @@ object ShopPriceRules {
     const val MIN_PRICE: Double = 0.01
     const val MAX_PRICE: Double = 100_000_000.0
 
-    /** Upper bound of a single purchase total; follows surf-transaction's `decimal(20, 10)` amount column. */
+    /** Upper bound of a single purchase total; follows the surf-core transaction feature's `decimal(20, 10)` amount column. */
     val MAX_TOTAL: BigDecimal = BigDecimal("9999999999.99")
 
     val TAX_RATE: BigDecimal = BigDecimal("0.03")
