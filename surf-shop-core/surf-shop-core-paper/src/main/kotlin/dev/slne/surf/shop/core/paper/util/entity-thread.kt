@@ -31,8 +31,8 @@ suspend fun <T : Any> Entity.runOnOwningThread(plugin: Plugin, block: () -> T): 
     }
 
 /**
- * Gives [amount] x [item]; whatever does not fit is dropped and owned by the player. Must run on the player's
- * thread, e.g. inside [runOnOwningThread].
+ * Gives [amount] x [item]; whatever does not fit is dropped, owned by the player and never despawns. Must run on
+ * the player's thread, e.g. inside [runOnOwningThread].
  *
  * The rest is spawned in the world instead of being dropped by the player, because open menus cancel the
  * resulting drop event, which destroys the items if the inventory is full.
@@ -41,7 +41,10 @@ fun Player.giveItems(item: ItemStack, amount: Int = item.amount) {
     val leftovers = inventory.addItem(*splitIntoStacks(item, amount).toTypedArray())
 
     leftovers.values.forEach { rest ->
-        world.dropItem(location, rest) { it.owner = uniqueId }
+        world.dropItem(location, rest) {
+            it.owner = uniqueId
+            it.isUnlimitedLifetime = true
+        }
     }
 }
 
